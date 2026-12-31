@@ -2,188 +2,72 @@
 
 Your SEO plugin knows which pages to hide and which words matter. Now your search does too. For Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework.
 
-This is an add-on for Ike's Fast Site Search. It works with Yoast SEO, Rank Math, All in One SEO, SEOPress and The SEO Framework.
+This is a free add-on for [Ike's Fast Site Search](https://github.com/MFFunmaker/ikes-fast-site-search). You need both, and one of those SEO plugins.
 
-`readme.txt` is the wordpress.org listing. This file is for GitHub only.
+## The problem
 
-## Develop
+You've told your SEO plugin to keep the thank-you page out of Google. Then somebody searches on your own site, and there it is.
 
-```bash
-composer install   # coding standards and tests
-composer lint      # WordPress standards, and compatibility with PHP 8.3 and up
-composer fix       # fix what can be fixed automatically
-composer test      # unit tests, without WordPress
-bin/build          # dist/ikes-fast-site-search-for-seo.zip, holding exactly what wordpress.org gets
-```
+You've also written down which words people use when they look for a page. Your own search has never heard of them.
 
-`.distignore` lists what stays out of the release.
+This add-on fixes both. There's nothing to set up, because it sees which SEO plugin you use.
 
-### Tests in a real WordPress
+## What you get
 
-Most tests need a site with Fast Site Search and an SEO plugin. Fast Site Search has to be a clone of its repository, because that
-has the script that makes the site, and because these tests load its `tests/WordPress/helpers.php`. The database has to be empty and
-have "test" in its name, because the tests empty it. With WP-CLI, and with both clones next to each other:
+- **What you hide from search engines is hidden from your site's search too.** That's handy for thank-you pages, landing pages and tests. You still find them in the admin, so you can edit them.
+- **Your keyphrases are searched.** So are the title and the description that you wrote for search engines.
+- **It keeps up.** When you change something in your SEO plugin, the search follows by itself.
+- **You decide what counts.** Under Settings > Fast Site Search you choose how much a word counts in these texts, or that they aren't searched.
 
-```bash
-export DB_HOST=127.0.0.1 DB_USER=root DB_PASSWORD=root DB_NAME=wp_test
-../ikes-fast-site-search/bin/test-site ../test-site
-ln -s "$PWD" ../test-site/wp-content/plugins/
-wp plugin install wordpress-seo --activate --path=../test-site
-wp plugin activate ikes-fast-site-search-for-seo --path=../test-site
-WP_TESTS_PATH=../test-site composer test:wordpress
-```
+It sends nothing anywhere, and it doesn't change anything in your SEO plugin.
 
-The same tests run with each SEO plugin, so make a site for each of them: with `wordpress-seo`, `seo-by-rank-math`,
-`all-in-one-seo-pack`, `wp-seopress` and `autodescription`. A sixth one with the first two of them runs the tests about two SEO plugins
-at once. Tests about another SEO plugin than the active one are skipped. CI doesn't run these tests, only the others, the coding standards
-and Plugin Check.
+## What counts as hidden
 
-## Architecture
+Only what you choose for a single post or page. If a whole type of content or the whole site is hidden from search engines, your own search goes on finding it.
 
-There is one bounded context, in the usual layers:
+The SEO Framework has a box for exactly this, "Exclude this page from all search queries on this site". With that plugin, only that box counts.
 
-```text
-src/
-  Plugin.php          all hooks
-  Seo/
-    Domain/           what people enter for a post, and what has to be known of an SEO plugin; pure PHP
-    Infrastructure/   one class for each SEO plugin, which knows how that one keeps it
-    WordPress/        what the hooks do
-```
+**Hidden doesn't mean secret.** Anybody with the address can still open the page, and it still shows up in menus, lists and categories. If nobody should see it, make it private or give it a password.
 
-**A page without a search loads two files and asks the database for nothing.** The same goes for a search that the index answers. That
-is why the hooks are in `Plugin.php`, and not in a module of the context: everything else is loaded when there is something to do.
-`tests/WordPress/LeanTest.php` opens pages with and without this plugin, and fails when there is any other difference.
+## Does it slow anything down?
 
-All hooks are registered in every request, because any request may work on the index.
+Hardly. With 10,000 posts on a desktop computer, a search took 5 to 7 ms with the add-on and without it. On a page without a search, it doesn't ask the database for anything. A new index takes about a tenth longer, because there's more text to read.
 
-`tests/ArchitectureTest.php` fails when Domain uses WordPress or an outer layer.
+[All the measurements](docs/DEVELOPING.md#what-it-costs) are in the docs.
 
-### What is read from the SEO plugins
+## Can it replace another plugin?
 
-| | Hidden | Keyphrases | Title and description | Tested with |
-|---|---|---|---|---|
-| Yoast SEO | `_yoast_wpseo_meta-robots-noindex` is `1` | `_yoast_wpseo_focuskw`, and `_yoast_wpseo_focuskeywords` of Premium | `_yoast_wpseo_title`, `_yoast_wpseo_metadesc` | 29.1, 24.5 |
-| Rank Math | `rank_math_robots` has `noindex`, unless that is usual for the type of post | `rank_math_focus_keyword` | `rank_math_title`, `rank_math_description` | 1.0.285, 1.0.272, 1.0.236 |
-| All in One SEO | `robots_noindex` is 1 and `robots_default` is 0, in the table `aioseo_posts` | `focus_keyword`, `additional_keywords`, and `keyphrases` of version 4 | `title`, `description` | 5.0.7, 4.9.9 |
-| SEOPress | `_seopress_robots_index` is `yes` | `_seopress_analysis_target_kw` | `_seopress_titles_title`, `_seopress_titles_desc` | 10.5.2, 8.0 |
-| The SEO Framework | `exclude_local_search` is `1`, as long as the settings let that count | It has none | `_genesis_title`, `_genesis_description` | 5.2.3, 5.1.4 |
+Not your SEO plugin. It needs that one, and only reads what you've entered there.
 
-The older versions are tested on WordPress 6.5, where the newest Yoast SEO, Rank Math and The SEO Framework don't run. All in One SEO 4.9.9
-is tested by hand, because the tests use REST routes that only version 5 has.
+If you have a plugin just to keep some pages out of your site's search, you may not need it anymore. That's true if they're the same pages that you hide from search engines.
 
-Only what somebody has chosen or typed for that very post counts. So noindex for a whole type of posts, or for the whole site, hides
-nothing, and placeholders such as `%%title%%` are taken out of the texts.
+## Install
 
-- **Rank Math** copies noindex for a type into its posts as soon as something else is ticked there. Then nobody can tell whether it was
-  chosen for this post, and it doesn't count.
-- **SEOPress** before version 10.5 stored noindex in a post when somebody saved its tab "Advanced" while the whole type was on noindex. It looks
-  like a choice, and SEOPress goes on treating it as one when the type isn't on noindex any more. So it counts here, too.
-- **The SEO Framework** has a box of its own for the site's search. That one counts, and its noindex doesn't. It also takes these posts out of
-  a search itself, before or after the database is asked. Both go on working. The second way alone has wrong totals and pages with gaps,
-  and they are right when the index answers or this plugin has left the posts out already. The keyphrases of its extension Focus aren't read.
-- **Two SEO plugins** can be active while a site moves from one to the other. Then both count: a post is hidden if one of them hides it, and
-  it is found by the texts of both.
+You need WordPress 6.5 or newer and PHP 8.3 or newer. The plugin isn't on WordPress.org yet, so for now you install it by hand:
 
-### Hidden posts
+1. Install [Ike's Fast Site Search](https://github.com/MFFunmaker/ikes-fast-site-search#install) first. Its folder has to be called `ikes-fast-site-search`, or WordPress won't let you activate this one.
+2. [Download the ZIP](https://github.com/MFFunmaker/ikes-fast-site-search-for-seo/archive/refs/heads/main.zip) of this add-on and unzip it.
+3. Rename the folder from `ikes-fast-site-search-for-seo-main` to `ikes-fast-site-search-for-seo`.
+4. Put it in `wp-content/plugins` and activate it in WordPress.
 
-They aren't in the index, but the index doesn't answer every search. WordPress still answers a phrase in quotation marks, an -excluded word,
-a search for nothing, which shows everything, the feed of the comments on what is found, a form that goes to `admin-post.php`, a search that
-another plugin has changed, and all of them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the
-hidden posts out of all these searches, too. If it can't look up which posts are hidden, such a search finds nothing.
+A new index is made in the background. Until it's ready, your visitors may still find what you've hidden. Settings > Fast Site Search shows how far it is.
 
-A list is no search, so it shows them: the blog, a category, and what REST gives without words.
+This is version 0.1.0. It's new, so try it on a copy of your site first. When you turn it off, your visitors find all posts again.
 
-People who may edit posts still find them in the admin and in the editor, and with an app that also asks for drafts or says that it edits, but
-not on the site itself, nor with `wp post list --s=…`. Code that searches with `suppress_filters` finds them, too, which is usual for
-`get_posts()`: it often looks for something that visitors never see, such as the page with a certain shortcode. And so does a search that goes
-past `WP_Query`.
+## If a page is found and shouldn't be, or the other way around
 
-On a network, a page can search another site with `switch_to_blog()`. If that site uses another SEO plugin than the page's own site, WordPress
-finds what is hidden there, for example when it answers a phrase. The index doesn't have it.
+Rank Math and older versions of SEOPress sometimes save "noindex" in a post when you didn't choose it for that post. [readme.txt](readme.txt) explains when that happens and what to do.
 
-### Changes
+## For developers
 
-What is saved in custom fields is followed with WordPress's own hooks, whoever saves it. For the rest there are hooks of the SEO plugins:
-for the table of All in One SEO, for imports that go straight into the database, and for the settings of Rank Math and The SEO Framework
-that change what counts. Some REST routes of All in One SEO have no hook, so they are known by their address. A post is only read again when
-something has changed that is in the index, and not for a new score or the like.
+[DEVELOPING.md](docs/DEVELOPING.md) tells how to run the tests, what is read from each SEO plugin, and how to hide or show a post with the add-on's filter.
 
-Nobody hears of what a script writes straight into the database, nor of what is saved while this plugin or the SEO plugin is off for a moment.
-So with Fast Site Search's hourly check all hidden posts are read again, which takes them out of the index if they are in it. Its daily check
-looks again at the posts that aren't in the index, so it finds those that are no longer hidden. Only other texts go unnoticed then, because
-the post itself is the same. Save such posts, call `do_action( 'ikes_fast_site_search_reindex', $post_ids )`, or make a new index.
+## Questions and bugs
 
-Another SEO plugin is another version of the fields, so the index is made anew in the background.
+[Open an issue](https://github.com/MFFunmaker/ikes-fast-site-search-for-seo/issues). It helps to know which SEO plugin you use, its version, and what you've chosen there for the post.
 
-## Hook
+## License
 
-| Filter | What it changes | From when |
-|---|---|---|
-| `ikes_fast_site_search_for_seo_hidden_posts` | Which posts visitors don't find | when a post is read next; at once where WordPress answers |
+[GPL 2.0 or later](LICENSE), like WordPress.
 
-It gets the IDs of posts that are hidden in the SEO plugin. This lets visitors find one of them, and hides another one:
-
-```php
-add_filter( 'ikes_fast_site_search_for_seo_hidden_posts', fn ( $post_ids ) => array( ...array_diff( $post_ids, array( 42 ) ), 108 ) );
-```
-
-After that, `do_action( 'ikes_fast_site_search_reindex', array( 42, 108 ) )` has these posts read again. Once is enough. The SEO Framework hides its
-posts itself as well, whatever this filter says.
-
-## What it costs
-
-Measured on a desktop computer with WordPress 7.2, PHP 8.5 and MariaDB 10.11. The site had 10,000 posts of about 250 words, each with a
-title and a description in the SEO plugin, and a keyphrase where the plugin has them, and 100 of them were hidden. These are medians, without
-and with this plugin, measured in turns:
-
-| | A new index | A search by the index | A phrase by WordPress |
-|---|---|---|---|
-| Yoast SEO | 5.0 → 5.7 s | 5.3 → 5.8 ms | 96 → 96 ms |
-| Rank Math | 5.0 → 5.5 s | 6.6 → 7.1 ms | 93 → 111 ms |
-| All in One SEO | 5.1 → 5.4 s | 5.3 → 5.8 ms | 95 → 93 ms |
-| SEOPress | 5.2 → 5.6 s | 4.9 → 5.3 ms | 87 → 91 ms |
-| The SEO Framework | 5.1 → 5.7 s | 6.9 → 6.8 ms | 92 → 95 ms |
-
-- **A new index** takes longer because there is more text to read. When nobody has entered anything in the SEO plugin, it takes no longer.
-- **A search by the index** needs no query more. It finds more posts, by the words in these texts.
-- **A phrase** needs one query more, for the hidden posts. With 5,000 of them, in Yoast SEO, it took 91 ms instead of 83. With Rank Math it
-  needs two, and the first one reads a list of choices that nearly every post has.
-- **A phrase on a site with 100,000 posts**, 1,000 of them hidden, took 0.8 s. With this plugin it took as long with Yoast SEO, 0.96 s with
-  Rank Math, and 1.1 s with All in One SEO, whose table has no database index for what is hidden.
-- **A page without a search** takes less than 0.1 ms longer, of 24 ms.
-- **The hourly look at all hidden posts** took 0.1 s for 1,000 of them, and 3.3 s for 50,000, with Yoast SEO. No visitor waits for it.
-- **The SEO Framework's two ways** to leave posts out of a search are both faster beside the index: 13 and 17 ms instead of 33 and 42. A phrase,
-  which WordPress still answers, took 95 to 99 ms instead of 92 to 96. Of these 3 ms, 0.8 are for this plugin.
-
-## Release
-
-1. Set the new version in `ikes-fast-site-search-for-seo.php` (the header and `VERSION`) and in the `Stable tag` of `readme.txt`, and add
-   the version to the changelog there.
-2. Commit, then tag the commit with the bare version and push both:
-
-   ```bash
-   git tag 1.0.0 && git push origin main 1.0.0
-   ```
-
-The release workflow builds the zip, runs Plugin Check, and attaches the zip to a GitHub release. Once the
-`WPORG_APPROVED` variable is `true`, it also commits the release to the wordpress.org SVN repository.
-
-Fast Site Search has to be on wordpress.org before the first release of this plugin, because Plugin Check gets it from there.
-
-## Publish on wordpress.org
-
-1. Submit the zip from a release at <https://wordpress.org/plugins/developers/add/>. The account needs two-factor
-   authentication, and the plugin directory reviews one new plugin per author at a time.
-2. After approval, create an SVN password in the wordpress.org account settings and store the credentials here:
-
-   ```bash
-   gh secret set SVN_USERNAME
-   gh secret set SVN_PASSWORD
-   gh variable set WPORG_APPROVED --body true
-   ```
-
-3. Run the release workflow again for the approved tag, or push the next one.
-
-Put the listing's images in `.wordpress-org/`: `icon-256x256.png`, `banner-1544x500.png`, `screenshot-1.png`. They go
-to the SVN `assets` directory with the next release, not into the plugin.
+Yoast SEO, Rank Math, All in One SEO, SEOPress and The SEO Framework belong to their owners. This add-on isn't connected to them or endorsed by them.
