@@ -1,0 +1,77 @@
+<?php
+
+namespace FastSiteSearchForSeo\Seo\Infrastructure;
+
+/**
+ * The custom fields in which most SEO plugins keep what people enter for a post.
+ */
+final readonly class PostMeta {
+
+	/**
+	 * @param non-empty-list<string> $keys Those that matter for the search.
+	 */
+	public function __construct(
+		private array $keys,
+	) {}
+
+	/**
+	 * @param non-empty-list<int> $post_ids
+	 *
+	 * @return array<int, array<string, string>> By post ID and key, for the posts that have any of them. What such a post
+	 *     doesn't have is an empty text.
+	 */
+	public function of( array $post_ids ): array {
+		global $wpdb;
+
+		$values = array();
+		// The first one last, because it is the one that WordPress takes when a post has two of them.
+		$rows = Database::rows(
+			'SELECT post_id, meta_key, meta_value FROM %i WHERE post_id IN (' . Database::marks( $post_ids, '%d' ) . ') AND meta_key IN (' . Database::marks( $this->keys, '%s' ) . ') ORDER BY meta_id DESC',
+			array( $wpdb->postmeta, ...$post_ids, ...$this->keys )
+		);
+
+		foreach ( $rows as $row ) {
+			$values[ (int) $row['post_id'] ][ $row['meta_key'] ] = (string) $row['meta_value'];
+		}
+
+		$none = array_fill_keys( $this->keys, '' );
+
+		return array_map( fn ( array $of_post ) => $of_post + $none, $values );
+	}
+
+	/**
+	 * @param string $value What to look for, with "%" for anything.
+	 *
+	 * @return list<int> With a post twice if it has the field twice.
+	 */
+	public function posts_with( string $key, string $value = '%' ): array {
+		global $wpdb;
+
+		// Without DISTINCT, because MariaDB may then read all custom fields of the site.
+		return array_map(
+			intval( ... ),
+			array_column( Database::rows( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value LIKE %s', array( $wpdb->postmeta, $key, $value ) ), 'post_id' )
+		);
+	}
+
+	/**
+	 * @return list<int>
+	 */
+	public function posts_with_any(): array {
+		return array_values( array_unique( array_merge( ...array_map( fn ( string $key ) => $this->posts_with( $key ), $this->keys ) ) ) );
+	}
+
+	/**
+	 * @param int $post_id 0 when the field is about to be deleted from all posts at once. WordPress doesn't say from which, so
+	 *     they are looked up while they still have it.
+	 *
+	 * @return list<int>
+	 */
+	public function posts_changed_by( string $key, int $post_id ): array {
+		if ( ! in_array( $key, $this->keys, true ) ) {
+			return array();
+		}
+
+		return $post_id ? array( $post_id ) : $this->posts_with( $key );
+	}
+}
