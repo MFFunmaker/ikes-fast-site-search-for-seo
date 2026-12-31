@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The tests that need WordPress, a database, Fast Site Search and an SEO plugin. The README says how to run them. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/WordPress/bootstrap.php"
+	colors="true"
+	cacheDirectory=".phpunit.cache"
+	failOnWarning="true"
+	displayDetailsOnTestsThatTriggerWarnings="true">
+	<testsuites>
+		<testsuite name="wordpress">
+			<directory>tests/WordPress</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>
