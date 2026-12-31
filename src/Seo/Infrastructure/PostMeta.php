@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Infrastructure;
+namespace IkesFastSiteSearchForSeo\Seo\Infrastructure;
 
 /**
  * The custom fields in which most SEO plugins keep what people enter for a post.

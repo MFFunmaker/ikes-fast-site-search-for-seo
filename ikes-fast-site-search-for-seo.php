@@ -1,20 +1,20 @@
 <?php
 /**
- * Plugin Name:       Fast Site Search for SEO
- * Description:       Keeps what you hide with your SEO plugin out of your site's search, and searches the keyphrases and descriptions you wrote there.
+ * Plugin Name:       Ike's Fast Site Search for SEO
+ * Description:       Your SEO plugin knows which pages to hide and which words matter. Now your search does too. For Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework.
  * Version:           0.1.0
  * Requires at least: 6.5
  * Requires PHP:      8.3
- * Requires Plugins:  fast-site-search
+ * Requires Plugins:  ikes-fast-site-search
  * Author:            Isaac Borup
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       fast-site-search-for-seo
+ * Text Domain:       ikes-fast-site-search-for-seo
  *
- * @package FastSiteSearchForSeo
+ * @package IkesFastSiteSearchForSeo
  */
 
-namespace FastSiteSearchForSeo;
+namespace IkesFastSiteSearchForSeo;
 
 defined( 'ABSPATH' ) || exit;
 

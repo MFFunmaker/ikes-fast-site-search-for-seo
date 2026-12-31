@@ -1,9 +1,9 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\WordPress;
+namespace IkesFastSiteSearchForSeo\Seo\WordPress;
 
-use FastSiteSearchForSeo\Seo\Domain\SeoEntry;
-use FastSiteSearchForSeo\Seo\Domain\SeoPlugin;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoEntry;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
 
 /**
  * Gives Fast Site Search what the SEO plugin has for the posts that it is reading.

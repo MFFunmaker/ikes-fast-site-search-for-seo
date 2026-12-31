@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Infrastructure;
+namespace IkesFastSiteSearchForSeo\Seo\Infrastructure;
 
 use RuntimeException;
 
@@ -30,7 +30,7 @@ final class Database {
 		}
 
 		if ( $wpdb->last_error !== '' ) {
-			throw new RuntimeException( "Fast Site Search for SEO: $wpdb->last_error" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- It goes to the log, not to a page.
+			throw new RuntimeException( "Ike's Fast Site Search for SEO: $wpdb->last_error" ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- It goes to the log, not to a page.
 		}
 
 		return (array) $rows;

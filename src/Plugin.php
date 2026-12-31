@@ -1,17 +1,17 @@
 <?php
 
-namespace FastSiteSearchForSeo;
+namespace IkesFastSiteSearchForSeo;
 
 use Closure;
-use FastSiteSearchForSeo\Seo\Domain\SeoPlugins;
-use FastSiteSearchForSeo\Seo\Infrastructure\AllInOneSeo;
-use FastSiteSearchForSeo\Seo\Infrastructure\RankMath;
-use FastSiteSearchForSeo\Seo\Infrastructure\SeoPress;
-use FastSiteSearchForSeo\Seo\Infrastructure\TheSeoFramework;
-use FastSiteSearchForSeo\Seo\Infrastructure\YoastSeo;
-use FastSiteSearchForSeo\Seo\WordPress\HiddenPosts;
-use FastSiteSearchForSeo\Seo\WordPress\IndexedPosts;
-use FastSiteSearchForSeo\Seo\WordPress\Notice;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugins;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\AllInOneSeo;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\RankMath;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\SeoPress;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\TheSeoFramework;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\YoastSeo;
+use IkesFastSiteSearchForSeo\Seo\WordPress\HiddenPosts;
+use IkesFastSiteSearchForSeo\Seo\WordPress\IndexedPosts;
+use IkesFastSiteSearchForSeo\Seo\WordPress\Notice;
 use Throwable;
 use WeakMap;
 use WP_Query;
@@ -48,7 +48,7 @@ final readonly class Plugin {
 	private function start(): void {
 		$active = array_filter( self::SEO_PLUGINS, defined( ... ), ARRAY_FILTER_USE_KEY );
 
-		if ( ! defined( 'FastSiteSearch\VERSION' ) || version_compare( \FastSiteSearch\VERSION, self::NEEDED_VERSION, '<' ) ) {
+		if ( ! defined( 'IkesFastSiteSearch\VERSION' ) || version_compare( \IkesFastSiteSearch\VERSION, self::NEEDED_VERSION, '<' ) ) {
 			$this->say( fn () => Notice::about_fast_site_search( self::NEEDED_VERSION ) );
 		} elseif ( ! $active ) {
 			$this->say( Notice::about_seo_plugins( ... ) );
@@ -73,9 +73,9 @@ final readonly class Plugin {
 		$hidden  = self::once( fn () => new HiddenPosts( $seo() ) );
 		$posts   = self::once( fn () => new IndexedPosts( $seo(), $hidden() ) );
 
-		add_filter( 'fast_site_search_added_fields', fn ( mixed $fields ) => (array) $fields + self::fields( array_keys( $active ) ) );
-		add_filter( 'fast_site_search_post_ids', fn ( mixed $post_ids ) => $posts()->among( (array) $post_ids ) );
-		add_filter( 'fast_site_search_batch_fields', fn ( mixed $fields, mixed $post_ids ) => $posts()->with_texts( (array) $fields, (array) $post_ids ), 10, 2 );
+		add_filter( 'ikes_fast_site_search_added_fields', fn ( mixed $fields ) => (array) $fields + self::fields( array_keys( $active ) ) );
+		add_filter( 'ikes_fast_site_search_post_ids', fn ( mixed $post_ids ) => $posts()->among( (array) $post_ids ) );
+		add_filter( 'ikes_fast_site_search_batch_fields', fn ( mixed $fields, mixed $post_ids ) => $posts()->with_texts( (array) $fields, (array) $post_ids ), 10, 2 );
 
 		$this->hide( $hidden );
 
@@ -87,7 +87,7 @@ final readonly class Plugin {
 
 		// Something may be hidden while nobody is watching: by a script that writes straight into the database, or while one of these
 		// plugins is off for a moment. So once an hour all hidden posts are read again, which takes them out of the index.
-		$this->follow( 'fast_site_search_check', fn () => $hidden()->all() );
+		$this->follow( 'ikes_fast_site_search_check', fn () => $hidden()->all() );
 
 		foreach ( $plugins as $constant => $plugin ) {
 			foreach ( self::other_changes( self::SEO_PLUGINS[ $constant ], $plugin ) as $hook => $changed_posts ) {
@@ -106,7 +106,7 @@ final readonly class Plugin {
 		$by_index = new WeakMap();
 
 		add_filter(
-			'fast_site_search_answers',
+			'ikes_fast_site_search_answers',
 			function ( mixed $answers, WP_Query $query ) use ( $by_index ): mixed {
 				$by_index[ $query ] = (bool) $answers;
 
@@ -158,12 +158,12 @@ final readonly class Plugin {
 		$version = crc32( implode( ' ', $active ) );
 		$fields  = array(
 			'seo_keyphrases'   => array(
-				'label'   => fn () => __( 'SEO keyphrases', 'fast-site-search-for-seo' ),
+				'label'   => fn () => __( 'SEO keyphrases', 'ikes-fast-site-search-for-seo' ),
 				'weight'  => 3,
 				'version' => $version,
 			),
 			'seo_descriptions' => array(
-				'label'   => fn () => __( 'SEO titles and descriptions', 'fast-site-search-for-seo' ),
+				'label'   => fn () => __( 'SEO titles and descriptions', 'ikes-fast-site-search-for-seo' ),
 				'weight'  => 1,
 				'version' => $version,
 			),
@@ -231,7 +231,7 @@ final readonly class Plugin {
 					$post_ids = $changed_posts( ...$args );
 
 					if ( $post_ids ) {
-						do_action( 'fast_site_search_reindex', $post_ids ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Fast Site Search listens to it.
+						do_action( 'ikes_fast_site_search_reindex', $post_ids ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Fast Site Search listens to it.
 					}
 				} catch ( Throwable $error ) {
 					// What somebody is saving has to be saved, even if the search doesn't hear of it.

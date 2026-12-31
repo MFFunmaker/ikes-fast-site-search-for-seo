@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Infrastructure;
+namespace IkesFastSiteSearchForSeo\Seo\Infrastructure;
 
 /**
  * What most SEO plugins fill in themselves, such as the title of the post or the name of the site.

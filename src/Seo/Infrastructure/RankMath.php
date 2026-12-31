@@ -1,9 +1,9 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Infrastructure;
+namespace IkesFastSiteSearchForSeo\Seo\Infrastructure;
 
-use FastSiteSearchForSeo\Seo\Domain\SeoEntry;
-use FastSiteSearchForSeo\Seo\Domain\SeoPlugin;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoEntry;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
 
 /**
  * Rank Math.

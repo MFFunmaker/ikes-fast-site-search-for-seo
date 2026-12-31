@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Domain;
+namespace IkesFastSiteSearchForSeo\Seo\Domain;
 
 /**
  * What somebody has entered for one post in an SEO plugin, as far as the site's own search uses it.

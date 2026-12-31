@@ -1,4 +1,4 @@
-=== Fast Site Search for SEO ===
+=== Ike's Fast Site Search for SEO ===
 Contributors: isaacborup
 Tags: search, site search, seo, noindex, keyphrases
 Requires at least: 6.5
@@ -8,13 +8,13 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Keeps what you hide with your SEO plugin out of your site's search, and searches the keyphrases and descriptions you wrote there.
+Your SEO plugin knows which pages to hide and which words matter. Now your search does too. For Yoast, Rank Math, AIOSEO, SEOPress, The SEO Framework.
 
 == Description ==
 
 You tell your SEO plugin to keep your thank-you page out of search engines, but the search on your own site still finds it. And you write down which words people look for, but the search on your own site doesn't know them.
 
-This add-on for Fast Site Search changes both:
+This add-on for Ike's Fast Site Search changes both:
 
 * **What you hide stays hidden.** When you hide a post, a page or a product from search engines, visitors don't find it with your site's search either. That is what you want for thank-you pages, landing pages and tests.
 * **What you write for search engines helps your visitors too.** They also find a post by its focus keyphrases, and by the title and the description that you wrote for search engines.
@@ -47,15 +47,25 @@ Everything stays in your own database. The add-on sends nothing anywhere, and ad
 
 = For developers =
 
-`fast_site_search_for_seo_hidden_posts` filters the IDs of the posts that visitors don't find because they are hidden in the SEO plugin. Take one out, and visitors find it. Add one, and they don't:
+`ikes_fast_site_search_for_seo_hidden_posts` filters the IDs of the posts that visitors don't find because they are hidden in the SEO plugin. Take one out, and visitors find it. Add one, and they don't:
 
-`add_filter( 'fast_site_search_for_seo_hidden_posts', fn ( $post_ids ) => array_diff( $post_ids, array( 42 ) ) );`
+`add_filter( 'ikes_fast_site_search_for_seo_hidden_posts', fn ( $post_ids ) => array_diff( $post_ids, array( 42 ) ) );`
 
-After that, save the post, or have it read again once with `do_action( 'fast_site_search_reindex', 42 )`.
+After that, save the post, or have it read again once with `do_action( 'ikes_fast_site_search_reindex', 42 )`.
+
+= Who is Ike? =
+
+Ike builds WordPress plugins. He looks grumpy because he has seen what slow, bloated plugins do to good websites. He's actually a nice guy, and he builds the plugins he always wanted to have himself.
+
+* **Fast.** The heavy work runs in the background, so your visitors don't have to wait for it.
+* **Secure.** Ike has spent years writing secure PHP software. He checks every release for security holes before it goes out, and if somebody finds one anyway, fixing it comes first.
+* **Private.** Ike doesn't want your data. If a plugin has to send something to another service, its page tells you what and why.
+* **Complete.** You get all the features. It isn't a trial, and nothing is locked.
+* **Easy.** Turn it on and it works. You can change the settings later if you want to.
 
 == Installation ==
 
-1. Install and activate Fast Site Search and your SEO plugin.
+1. Install and activate Ike's Fast Site Search and your SEO plugin.
 2. Install this add-on from the Plugins screen and activate it.
 3. A new index is made in the background. Until it is ready, the old one answers searches, and visitors may still find what you have hidden. Settings > Fast Site Search shows how far it is.
 

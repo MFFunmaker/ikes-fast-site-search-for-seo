@@ -1,8 +1,8 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\WordPress;
+namespace IkesFastSiteSearchForSeo\Seo\WordPress;
 
-use FastSiteSearchForSeo\Seo\Domain\SeoPlugin;
+use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
 use Throwable;
 
 /**
@@ -25,12 +25,12 @@ final readonly class HiddenPosts {
 		 * post out, and visitors find it. Add one, and they don't.
 		 *
 		 * This runs whenever posts are read for the index, with the hidden ones among them, and when WordPress answers a
-		 * search itself, with all of them. When your answer for a post changes, do_action( 'fast_site_search_reindex',
+		 * search itself, with all of them. When your answer for a post changes, do_action( 'ikes_fast_site_search_reindex',
 		 * $post_ids ) has it read again.
 		 *
 		 * @param list<int> $hidden Post IDs.
 		 */
-		$wanted = apply_filters( 'fast_site_search_for_seo_hidden_posts', $hidden );
+		$wanted = apply_filters( 'ikes_fast_site_search_for_seo_hidden_posts', $hidden );
 
 		// A filter that gives back nothing by mistake must not show them all.
 		return is_array( $wanted ) ? array_values( array_map( intval( ... ), $wanted ) ) : $hidden;

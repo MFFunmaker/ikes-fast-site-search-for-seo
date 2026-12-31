@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Domain;
+namespace IkesFastSiteSearchForSeo\Seo\Domain;
 
 use Closure;
 

@@ -1,6 +1,6 @@
 <?php
 
-namespace FastSiteSearchForSeo\Seo\Domain;
+namespace IkesFastSiteSearchForSeo\Seo\Domain;
 
 /**
  * An SEO plugin, as far as this plugin has to know how it keeps what people enter for a post.
