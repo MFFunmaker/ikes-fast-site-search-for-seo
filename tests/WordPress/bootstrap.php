@@ -4,6 +4,8 @@
  * Loads a WordPress site that has this plugin, a clone of Fast Site Search and at least one of the SEO plugins.
  */
 
+PHP_SAPI === 'cli' || exit;
+
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 
 // PHPUnit loads this file inside a function, and WordPress expects to be loaded outside of one.
