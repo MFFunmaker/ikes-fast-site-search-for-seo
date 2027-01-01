@@ -5,6 +5,8 @@
  * tells it which one, and gets back what the visitor sees and what it took.
  */
 
+PHP_SAPI === 'cli' || exit;
+
 $request = json_decode( stream_get_contents( STDIN ), true );
 $site    = $request['site'];
 $address = parse_url( $request['address'] );
