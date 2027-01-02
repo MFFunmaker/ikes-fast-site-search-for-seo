@@ -4,8 +4,9 @@
  * Without an SEO plugin there is nothing to do, and somebody should know.
  */
 
-const NO_SEO_PLUGIN       = 'Fast Site Search for SEO does nothing yet';
-const NO_FAST_SITE_SEARCH = NO_SEO_PLUGIN . '. It needs Ike&#39;s Fast Site Search 0.1.0 or newer';
+const NO_SEO_PLUGIN = 'Fast Site Search for SEO does nothing yet';
+// Without "Ike's", because not every WordPress writes the apostrophe in the same way. Other add-ons on the same screen may need it too.
+const NO_FAST_SITE_SEARCH = 'Fast Site Search for SEO does nothing yet. It needs';
 
 beforeEach( fn () => empty_seo_site() );
 
@@ -35,7 +36,7 @@ it( 'says it on the Plugins screen of a network as well', function () {
 it( 'says which version of Fast Site Search it needs when there is none', function () {
 	$without = array( 'ikes-fast-site-search/ikes-fast-site-search.php' );
 
-	expect( open_page( '/wp-admin/plugins.php', user: 1, without: $without )['html'] )->toContain( NO_FAST_SITE_SEARCH )
+	expect( open_page( '/wp-admin/plugins.php', user: 1, without: $without )['html'] )->toContain( NO_FAST_SITE_SEARCH, 'Fast Site Search 0.1.0 or newer' )
 		->and( open_page( '/wp-admin/plugins.php', user: 1, without: $without )['html'] )->not->toContain( NO_FAST_SITE_SEARCH );
 } );
 

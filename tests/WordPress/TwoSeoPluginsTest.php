@@ -16,6 +16,30 @@ it( 'lets nobody find a post that is hidden in one of them', function ( string $
 	expect( found( 'walnut' ) )->toBe( array( $shown ) )->and( found( '"walnut order"' ) )->toBe( array( $shown ) );
 } )->with( array( 'yoast', 'rankmath' ) );
 
+it( 'looks up very many hidden posts of both once for a search, and not again for each post', function () {
+	$shown = a_post( 'A walnut order form' );
+
+	foreach ( array( 'yoast', 'rankmath' ) as $plugin ) {
+		$hidden = a_post( 'Thank you for your walnut order' );
+		enter( $hidden, array( 'hidden' => true ), $plugin );
+		copy_post( $hidden, 11 );
+	}
+
+	$searches = array();
+	$note     = function ( string $sql ) use ( &$searches ): string {
+		if ( str_contains( $sql, '.ID NOT IN ( SELECT post_id' ) && str_contains( $sql, 'rank_math_robots' ) ) {
+			$searches[] = $sql;
+		}
+
+		return $sql;
+	};
+
+	expect( with_filter( 'query', $note, fn () => found( '"walnut order"' ) ) )->toBe( array( $shown ) )->and( $searches )->toHaveCount( 1 );
+
+	$plan = $GLOBALS['wpdb']->get_col( "EXPLAIN $searches[0]", 1 );
+	expect( $plan )->not->toBe( array() )->not->toContain( 'DEPENDENT UNION' );
+} );
+
 it( 'finds a post by the texts of both', function () {
 	$post = a_post( 'Oak chair' );
 	enter( $post, array( 'keyphrases' => array( 'hazelnut stool' ), 'title' => 'Macadamia {title}' ), 'yoast' );

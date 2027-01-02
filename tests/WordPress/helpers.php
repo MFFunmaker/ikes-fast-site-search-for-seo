@@ -167,6 +167,54 @@ function enter_in_tsf( int $post_id, array $entry ): void {
 }
 
 /**
+ * Writes a choice straight into the database, as a script does that tells nobody. So a post can also have two of them.
+ *
+ * @param bool $in_capitals Writes the name of the custom field in capitals. Most databases take it for the same one, but not
+ *     the SEO plugins.
+ */
+function choose_unnoticed( int $post_id, bool $is_hidden, bool $in_capitals = false ): void {
+	global $wpdb;
+
+	if ( has_seo_plugin( 'aioseo' ) ) {
+		$wpdb->insert( $wpdb->prefix . 'aioseo_posts', array( 'post_id' => $post_id, 'robots_default' => 0, 'robots_noindex' => (int) $is_hidden, 'created' => '2026-01-01 00:00:00', 'updated' => '2026-01-01 00:00:00' ) );
+		return;
+	}
+
+	[ $key, $value ] = match ( seo_plugins()[0] ) {
+		'yoast'    => array( '_yoast_wpseo_meta-robots-noindex', $is_hidden ? '1' : '2' ),
+		'rankmath' => array( 'rank_math_robots', serialize( array( $is_hidden ? 'noindex' : 'index' ) ) ),
+		'seopress' => array( '_seopress_robots_index', $is_hidden ? 'yes' : '' ),
+		'tsf'      => array( 'exclude_local_search', $is_hidden ? '1' : '0' ),
+	};
+	$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post_id, 'meta_key' => $in_capitals ? strtoupper( $key ) : $key, 'meta_value' => $value ) );
+}
+
+/**
+ * Copies the newest post as it is in the database, with all that was entered for it. That takes a second for thousands. The
+ * copies aren't in the index after this.
+ *
+ * @param int $times How often to have twice as many of them.
+ */
+function copy_post( int $post_id, int $times ): void {
+	global $wpdb;
+
+	$tables = array( $wpdb->posts => 'ID', $wpdb->postmeta => 'post_id' ) + ( has_seo_plugin( 'aioseo' ) ? array( $wpdb->prefix . 'aioseo_posts' => 'post_id' ) : array() );
+
+	foreach ( range( 1, $times ) as $time ) {
+		$many = 2 ** ( $time - 1 );
+		$last = $post_id + $many - 1;
+
+		foreach ( $tables as $table => $key ) {
+			$columns = array_diff( $wpdb->get_col( "DESCRIBE $table" ), array( 'meta_id', 'id' ) );
+			$values  = array_map( fn ( string $column ) => $column === $key ? "`$column` + $many" : "`$column`", $columns );
+			$wpdb->query( "INSERT INTO $table (`" . implode( '`,`', $columns ) . '`) SELECT ' . implode( ',', $values ) . " FROM $table WHERE `$key` BETWEEN $post_id AND $last" );
+		}
+	}
+
+	wp_cache_flush();
+}
+
+/**
  * What these plugins save all the time beside what is in the index.
  */
 function save_something_else( int $post_id, int $score ): void {

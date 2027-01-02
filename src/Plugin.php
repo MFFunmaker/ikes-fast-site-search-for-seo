@@ -5,6 +5,7 @@ namespace IkesFastSiteSearchForSeo;
 use Closure;
 use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugins;
 use IkesFastSiteSearchForSeo\Seo\Infrastructure\AllInOneSeo;
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\PostMeta;
 use IkesFastSiteSearchForSeo\Seo\Infrastructure\RankMath;
 use IkesFastSiteSearchForSeo\Seo\Infrastructure\SeoPress;
 use IkesFastSiteSearchForSeo\Seo\Infrastructure\TheSeoFramework;
@@ -38,7 +39,7 @@ final readonly class Plugin {
 	);
 
 	/** The custom fields of these plugins. All others need no further look. */
-	private const string CUSTOM_FIELDS = '/^(?:_yoast_wpseo_|rank_math_|_seopress_|_genesis_|exclude_local_search$)/';
+	private const string CUSTOM_FIELDS = '/^(?:_yoast_wpseo_|rank_math_|_seopress_|_genesis_|exclude_local_search$)/i';
 
 	public function boot(): void {
 		// Not before all plugins are loaded.
@@ -79,9 +80,15 @@ final readonly class Plugin {
 
 		$this->hide( $hidden );
 
-		$by_field = fn ( mixed $meta_ids, mixed $post_id, mixed $key ) => preg_match( self::CUSTOM_FIELDS, (string) $key ) ? $seo()->posts_changed_by( (string) $key, (int) $post_id ) : array();
+		$by_field = fn ( mixed $meta_ids, mixed $post_id, mixed $key ) => match ( true ) {
+			! preg_match( self::CUSTOM_FIELDS, (string) $key ) || ! $seo()->has_custom_field( (string) $key ) => array(),
+			$post_id && count( (array) $meta_ids ) === 1 => array( (int) $post_id ),
+			// It is about to be deleted from many posts, and WordPress tells only one of them or none.
+			default => PostMeta::posts_of( array_map( intval( ... ), (array) $meta_ids ) ),
+		};
 
-		$this->follow( 'added_post_meta', fn ( mixed $meta_id, mixed $post_id, mixed $key, mixed $value ) => $value ? $by_field( $meta_id, $post_id, $key ) : array() );
+		// Some plugins save empty fields for a post that has none yet.
+		$this->follow( 'added_post_meta', fn ( mixed $meta_id, mixed $post_id, mixed $key, mixed $value ) => $value || is_numeric( $value ) ? $by_field( $meta_id, $post_id, $key ) : array() );
 		$this->follow( 'updated_post_meta', $by_field );
 		$this->follow( 'delete_post_meta', $by_field );
 
@@ -104,6 +111,8 @@ final readonly class Plugin {
 	 */
 	private function hide( Closure $hidden ): void {
 		$by_index = new WeakMap();
+		// The first of the conditions with which WordPress looks for the words itself.
+		$word_in = new WeakMap();
 
 		add_filter(
 			'ikes_fast_site_search_answers',
@@ -116,12 +125,26 @@ final readonly class Plugin {
 			2
 		);
 
-		$without_hidden = function ( mixed $where, mixed $query ) use ( $by_index, $hidden ): mixed {
+		add_filter(
+			'posts_search',
+			function ( mixed $search, mixed $query ) use ( $word_in ): mixed {
+				if ( $query instanceof WP_Query ) {
+					$word_in[ $query ] = preg_match( '/[\w.]+ LIKE \'(?:[^\'\\\\]|\\\\.)*\'/', (string) $search, $first ) ? $first[0] : (string) $search;
+				}
+
+				return $search;
+			},
+			PHP_INT_MAX,
+			2
+		);
+
+		$without_hidden = function ( mixed $where, mixed $query, array $clauses = array() ) use ( $by_index, $word_in, $hidden ): mixed {
 			if ( ! $query instanceof WP_Query ) {
 				return $where;
 			}
 
-			$is_by_index = $by_index[ $query ] ?? false;
+			// The index may have failed after it was asked. Then WordPress still looks for the words.
+			$is_by_index = ( $by_index[ $query ] ?? false ) && ! str_contains( (string) $where, $word_in[ $query ] ?? '' );
 			// The same query can run again, and then maybe without the index.
 			unset( $by_index[ $query ] );
 
@@ -130,18 +153,18 @@ final readonly class Plugin {
 				// Who searches for nothing gets everything, also pages that are in no list of the site. A text that is too long for
 				// WordPress is nothing as well. But a list that hands over what was typed is no search as long as that is nothing.
 				$words === '' && $query->is_search() && ( $query->is_main_query() || ! empty( $query->query['s'] ) ) => true,
-				// WordPress looks for the words, maybe because the index has failed. WooCommerce's Store API gives them another name.
-				str_contains( (string) $where, ' LIKE ' ) => $words . $query->get( 'search' ) !== '',
-				$is_by_index                              => false,
-				// Another plugin looks for them in its own way.
-				default                                   => $words !== '',
+				$is_by_index  => false,
+				// WordPress looks for the words, or another plugin in its own way.
+				$words !== '' => true,
+				// WooCommerce's Store API gives them another name.
+				default       => $query->get( 'search' ) !== '' && str_contains( (string) $where, ' LIKE ' ),
 			};
 
-			return $is_search ? $hidden()->left_out_of( (string) $where ) : $where;
+			return $is_search ? $hidden()->left_out_of( (string) $where, $query, $clauses ) : $where;
 		};
 
 		// Fast Site Search does its part first, because it was there first.
-		add_filter( 'posts_clauses_request', fn ( mixed $clauses, mixed $query ) => array( 'where' => $without_hidden( $clauses['where'] ?? '', $query ) ) + (array) $clauses, PHP_INT_MAX, 2 );
+		add_filter( 'posts_clauses_request', fn ( mixed $clauses, mixed $query ) => array( 'where' => $without_hidden( $clauses['where'] ?? '', $query, (array) $clauses ) ) + (array) $clauses, PHP_INT_MAX, 2 );
 		// For the feed of the comments on what a search finds, WordPress looks for the words itself, before all that. The comments
 		// on a single post come later, when that post was found, and their statement doesn't know the posts.
 		add_filter( 'comment_feed_where', fn ( mixed $where, mixed $query ) => $query instanceof WP_Query && $query->is_singular() ? $where : $without_hidden( $where, $query ), PHP_INT_MAX, 2 );

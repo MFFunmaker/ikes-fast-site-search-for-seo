@@ -40,11 +40,19 @@ final readonly class TheSeoFramework implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return self::left_out( $this->ticked_posts() );
+		$select = $this->select_hidden_posts();
+
+		return $select === '' ? array() : Database::ids( $select );
 	}
 
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return $this->meta->posts_changed_by( $custom_field, $post_id );
+	public function select_hidden_posts(): string {
+		[ $is_on, $excluded_types ] = self::rules( get_option( 'autodescription-site-settings' ) );
+
+		return $is_on ? $this->meta->select( self::BOX, '1', $excluded_types ) : '';
+	}
+
+	public function has_custom_field( string $name ): bool {
+		return $this->meta->has( $name );
 	}
 
 	/**

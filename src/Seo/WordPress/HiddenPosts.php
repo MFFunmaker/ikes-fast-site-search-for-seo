@@ -4,11 +4,16 @@ namespace IkesFastSiteSearchForSeo\Seo\WordPress;
 
 use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
 use Throwable;
+use WP_Post_Type;
+use WP_Query;
 
 /**
  * The posts that no visitor should find with the site's search.
  */
 final readonly class HiddenPosts {
+
+	/** So many bytes can WordPress's statement have on every host. WP Engine throws those with more than 16,384 away. */
+	private const int SHORT = 14_000;
 
 	public function __construct(
 		private SeoPlugin $seo,
@@ -47,25 +52,58 @@ final readonly class HiddenPosts {
 	 * For the searches that WordPress still answers itself, such as one for a phrase in quotation marks, or any of them before
 	 * there is an index.
 	 *
-	 * @param string $where The conditions of WordPress's statement, with the word WHERE if it looks for comments.
+	 * @param string                $where   The conditions of WordPress's statement, with the word WHERE if it looks for comments.
+	 * @param array<string, string> $clauses All parts of that statement, if others than the conditions can be long, too.
 	 *
 	 * @return string These conditions, and that it is none of the hidden posts.
 	 */
-	public function left_out_of( string $where ): string {
-		if ( self::is_for_editors() ) {
+	public function left_out_of( string $where, WP_Query $query, array $clauses = array() ): string {
+		if ( self::is_for_editors( $query ) ) {
 			return $where;
 		}
 
 		try {
-			$hidden = $this->all();
+			$hidden = $this->seo->hidden_posts();
+			$wanted = $this->as_the_site_wants( $hidden );
+
+			if ( ! $wanted ) {
+				return $where;
+			}
+
+			$limited = self::together( $where, self::none_of( $wanted ) );
+			$sql     = implode( ' ', array( 'where' => $limited ) + $clauses );
+
+			return strlen( $GLOBALS['wpdb']->remove_placeholder_escape( $sql ) ) <= self::SHORT ? $limited : self::together( $where, $this->none_of_very_many( $hidden, $wanted ) );
 		} catch ( Throwable $error ) {
 			// Better no results for once than one that nobody should see.
 			wp_trigger_error( __METHOD__, $error->getMessage(), E_USER_WARNING );
 
 			return self::together( $where, '1=0' );
 		}
+	}
 
-		return $hidden ? self::together( $where, "{$GLOBALS['wpdb']->posts}.ID NOT IN (" . implode( ',', $hidden ) . ')' ) : $where;
+	/**
+	 * @param array<int> $post_ids
+	 */
+	private static function none_of( array $post_ids ): string {
+		return "{$GLOBALS['wpdb']->posts}.ID NOT IN (" . implode( ',', $post_ids ) . ')';
+	}
+
+	/**
+	 * The database looks them up again, and the statement only names those for which the site decides otherwise. WordPress keeps
+	 * results by their statement, so that has to be another one when other posts are hidden.
+	 *
+	 * @param list<int> $hidden The posts that are hidden in the SEO plugin.
+	 * @param list<int> $wanted Those that the site wants hidden.
+	 */
+	private function none_of_very_many( array $hidden, array $wanted ): string {
+		$post      = "{$GLOBALS['wpdb']->posts}.ID";
+		$shown     = array_diff( $hidden, $wanted );
+		$others    = array_diff( $wanted, $hidden );
+		$condition = $hidden ? "$post NOT IN ( {$this->seo->select_hidden_posts()} ) /* " . md5( implode( ',', $hidden ) ) . ' */' : '1=1';
+		$condition = $shown ? "( $condition OR $post IN (" . implode( ',', $shown ) . ') )' : $condition;
+
+		return $others ? "$condition AND " . self::none_of( $others ) : $condition;
 	}
 
 	/**
@@ -79,18 +117,36 @@ final readonly class HiddenPosts {
 
 	/**
 	 * Who works on the site has to find these posts, to edit them or to link to them, in the admin or with an app. A page of
-	 * the site itself can ask in the same ways, for example for results while somebody types. Then nobody finds them.
+	 * the site itself can ask in the same ways, for example for results while somebody types. Then nobody finds them. Fast Site
+	 * Search has the same rule for what the owner has left out.
 	 */
-	private static function is_for_editors(): bool {
-		// Ajax, REST and the page for forms also answer the site itself.
-		if ( ! wp_doing_ajax() && ! wp_is_serving_rest_request() && $GLOBALS['pagenow'] !== 'admin-post.php' ) {
+	private static function is_for_editors( WP_Query $query ): bool {
+		if ( ! self::can_edit_these( $query ) ) {
+			return false;
+		}
+
+		if ( ! wp_doing_ajax() && ! wp_is_serving_rest_request() ) {
 			return is_admin();
 		}
 
-		$page = (string) wp_get_raw_referer();
+		$page  = (string) wp_get_raw_referer();
+		$admin = rtrim( admin_url(), '/' );
 
 		// Some browsers only say which site asks. Then the editor still says that it edits.
-		return current_user_can( 'edit_posts' )
-			&& ( $page === '' || str_starts_with( $page, admin_url() ) || ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
+		return $page === '' || $page === $admin || str_starts_with( $page, "$admin/" )
+			|| ( wp_is_serving_rest_request() && ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
+	}
+
+	/**
+	 * Some only work on pages, products or another type of their own, and may not edit posts.
+	 */
+	private static function can_edit_these( WP_Query $query ): bool {
+		if ( ! is_user_logged_in() || current_user_can( 'edit_posts' ) ) {
+			return is_user_logged_in();
+		}
+
+		$types = array_filter( array_map( get_post_type_object( ... ), (array) $query->get( 'post_type' ) ) );
+
+		return (bool) array_filter( $types, fn ( WP_Post_Type $type ) => current_user_can( $type->cap->edit_posts ) );
 	}
 }

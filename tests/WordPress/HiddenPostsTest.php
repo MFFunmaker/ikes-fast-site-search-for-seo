@@ -81,6 +81,48 @@ it( 'still finds a hidden post for those who work on the site', function () {
 	}
 } );
 
+it( 'finds a hidden page in the admin for those who only work on pages, and not for those who only have an account', function () {
+	$page = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $page, array( 'hidden' => true ) );
+	$search = fn () => found_by_wordpress( 'walnut order', array( 'post_type' => 'page' ) );
+	$log_in = fn ( string $role ) => wp_set_current_user( wp_insert_user( array( 'user_login' => $role, 'user_pass' => 'x', 'user_email' => "$role@example.test", 'role' => $role ) ) );
+	add_role( 'page_editor', 'Page editor', array( 'read' => true, 'edit_pages' => true ) );
+
+	try {
+		$log_in( 'page_editor' );
+		expect( $search() )->toBe( array() );
+		set_current_screen( 'edit-page' );
+		expect( $search() )->toBe( array( $page ) );
+
+		// Another plugin may have a search on a page of the admin that everybody can open who is logged in.
+		$log_in( 'subscriber' );
+		expect( $search() )->toBe( array() );
+	} finally {
+		unset( $GLOBALS['current_screen'] );
+		remove_role( 'page_editor' );
+	}
+} )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts itself then.' );
+
+it( 'finds a hidden page to link to for those who only work on pages, and not on the site itself', function ( string $address ) {
+	$page = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $page, array( 'hidden' => true ) );
+	add_role( 'page_editor', 'Page editor', array( 'read' => true, 'edit_pages' => true ) );
+	$editor = wp_insert_user( array( 'user_login' => 'pages', 'user_pass' => 'x', 'user_email' => 'pages@example.test', 'role' => 'page_editor' ) );
+	$found  = fn ( int $user, string $from ) => array_column( json_decode( open_page( $address, user: $user, from: $from )['html'], true ), 'id' );
+
+	try {
+		expect( $found( $editor, '/wp-admin/post.php' ) )->toBe( array( $page ) )
+			->and( $found( $editor, '' ) )->toBe( array( $page ) )
+			->and( $found( $editor, '/' ) )->toBe( array() )
+			->and( $found( 0, '/wp-admin/post.php' ) )->toBe( array() );
+	} finally {
+		remove_role( 'page_editor' );
+	}
+} )->with( array(
+	'with the search of the editor' => '/index.php?rest_route=/wp/v2/search&subtype=page&search=%22walnut%20order%22',
+	'in the list of pages'          => '/index.php?rest_route=/wp/v2/pages&search=%22walnut%20order%22',
+) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts itself then.' );
+
 it( 'still finds it for them when nobody says which page asks', function ( string $search, string $from ) {
 	$post = a_post( 'Thank you for your walnut order' );
 	enter( $post, array( 'hidden' => true ) );
@@ -106,17 +148,14 @@ it( 'hides a post on the site itself, also from those who work on it', function 
 	}
 } );
 
-it( 'hides a post where a page of the admin answers a form of the site', function ( int $user ) {
+it( 'hides a post from visitors where a page of the admin answers a form of the site', function () {
 	a_post( 'A walnut order form' );
 	enter( a_post( 'Thank you for your walnut order' ), array( 'hidden' => true ) );
+	$results = fn ( int $user ) => open_page( '/wp-admin/admin-post.php?action=find&words=walnut', user: $user, from: '/' )['html'];
 
-	$results = open_page( '/wp-admin/admin-post.php?action=find&words=walnut', user: $user, from: '/' )['html'];
-
-	expect( $results )->toContain( 'A walnut order form' )->not->toContain( 'Thank you' );
-} )->with( array(
-	'for a visitor'             => 0,
-	'for who works on the site' => 1,
-) );
+	expect( $results( 0 ) )->toContain( 'A walnut order form' )->not->toContain( 'Thank you' );
+	expect( $results( 1 ) )->toContain( 'Thank you' );
+} );
 
 it( 'believes no visitor who says that the editor asks', function ( string $address, string $from ) {
 	a_post( 'A walnut order form' );
@@ -214,6 +253,178 @@ it( 'keeps a hidden post out when the index breaks and WordPress answers after a
 	enter( $hidden, array( 'hidden' => true ) );
 
 	while_failing( '/ikes_fast_site_search_\d/', fn () => expect( found( 'walnut' ) )->toBe( array( $shown ) ) );
+} );
+
+it( 'looks up hidden posts for a search with a part of a custom field only when WordPress answers it', function () {
+	$shown  = a_post( 'A walnut order form' );
+	$hidden = a_post( 'Thank you for your walnut order' );
+	update_post_meta( $shown, 'wood', 'dark walnut' );
+	update_post_meta( $hidden, 'wood', 'dark walnut' );
+	enter( $hidden, array( 'hidden' => true ) );
+	$dark    = array( 'meta_query' => array( array( 'key' => 'wood', 'value' => 'dark', 'compare' => 'LIKE' ) ) );
+	$lookups = 0;
+	$count   = function ( array $post_ids ) use ( &$lookups ) {
+		++$lookups;
+		return $post_ids;
+	};
+
+	with_filter(
+		'ikes_fast_site_search_for_seo_hidden_posts',
+		$count,
+		function () use ( $dark, $shown, &$lookups ) {
+			expect( found( 'walnut', $dark ) )->toBe( array( $shown ) )->and( $lookups )->toBe( 0 )
+				->and( found( '"walnut order"', $dark ) )->toBe( array( $shown ) )->and( $lookups )->toBe( 1 );
+
+			while_failing( '/ikes_fast_site_search_\d/', fn () => expect( found( 'walnut', $dark ) )->toBe( array( $shown ) ) );
+			expect( $lookups )->toBe( 2 );
+		}
+	);
+} );
+
+// Such as WP Engine, for statements with more than 16,384 bytes.
+it( 'keeps very many hidden posts out also where the host throws long statements away', function ( string $remark, bool $is_type_hidden ) {
+	// Then the plugin has to know the type of each post.
+	hide_all_posts( $is_type_hidden );
+	$shown  = a_post( 'A walnut order form', more: array( 'post_type' => 'page' ) );
+	$hidden = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $hidden, array( 'hidden' => true ) );
+	copy_post( $hidden, 12 );
+
+	[ $found, $thrown_away ] = without_long_selects(
+		fn () => array( found( '"walnut order"' ), found( 'walnut -lamp' ), found_by_wordpress( 'walnut order' ) ),
+		$remark
+	);
+
+	expect( $found )->toBe( array( array( $shown ), array( $shown ), array( $shown ) ) )->and( $thrown_away )->toBe( array() );
+} )->with( array(
+	'without a word'       => '',
+	'and leaves a remark' => '/* From [example.test/] in [/index.php] */',
+) )->with( array(
+	'by a choice for each'                     => false,
+	'while another type is hidden as a whole' => true,
+) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework then sends such a list itself. TheSeoFrameworkTest has the same.' );
+
+it( 'keeps many hidden posts out of a search that is long itself where the host throws long statements away', function ( string $more_words, int $asked_for ) {
+	$text   = "Walnut order $more_words";
+	$shown  = a_post( 'A walnut order form', $text );
+	$hidden = a_post( 'Thank you for your walnut order', $text, array( 'import_id' => 1_000_000 ) );
+	$other  = a_post( 'Thank you for your other walnut order', $text, array( 'import_id' => 1_001_000 ) );
+
+	foreach ( array( $hidden, $other ) as $post ) {
+		enter( $post, array( 'hidden' => true ) );
+		copy_post( $post, 8 );
+	}
+
+	$only = $asked_for ? array( 'post__in' => array( $shown, ...range( $hidden, $hidden + $asked_for ) ) ) : array();
+
+	[ $found, $thrown_away ] = without_long_selects( fn () => found( trim( "\"walnut order\" $more_words" ), $only ) );
+
+	expect( $found )->toBe( array( $shown ) )->and( $thrown_away )->toBe( array() );
+} )->with( array(
+	// WordPress also orders by the words, so each of them is in the statement many times.
+	'with a long word'          => array( str_repeat( 'nut', 480 ), 0 ),
+	'among the posts of a list' => array( '', 1300 ),
+) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework then sends such a list itself.' );
+
+it( 'reads the choices once, and not again for each post', function () {
+	enter( a_post( 'Thank you for your walnut order' ), array( 'hidden' => true ) );
+	$statements = array();
+	$note       = function ( string $sql ) use ( &$statements ): string {
+		if ( str_contains( $sql, 'SELECT MIN( post_id ) AS post_id' ) ) {
+			$statements[] = $sql;
+		}
+
+		return $sql;
+	};
+	with_filter( 'query', $note, fn () => found( '"walnut order"' ) );
+	expect( $statements )->not->toBe( array() );
+
+	// It took half a minute for 4,000 hidden posts when a database guessed wrong, and that depends on what it remembers about the table.
+	foreach ( $statements as $sql ) {
+		$tables = array_column( $GLOBALS['wpdb']->get_results( "EXPLAIN $sql", ARRAY_A ), 'table' );
+		expect( array_intersect( $tables, array( $GLOBALS['wpdb']->postmeta, $GLOBALS['wpdb']->prefix . 'aioseo_posts' ) ) )->toHaveCount( 1 );
+	}
+} );
+
+it( 'looks again when WordPress has kept what it found before', function ( int $copies ) {
+	$shown  = a_post( 'A walnut order form' );
+	$other  = a_post( 'Another walnut order form' );
+	$hidden = a_post( 'Thank you for your walnut order' );
+	enter( $hidden, array( 'hidden' => true ) );
+	copy_post( $hidden, $copies );
+	$found = fn () => found( '"order form"', array( 'orderby' => 'ID', 'order' => 'ASC' ) );
+	expect( $found() )->toBe( array( $shown, $other ) );
+
+	choose_unnoticed( $other, true );
+
+	expect( $found() )->toBe( array( $shown ) );
+} )->with( array(
+	'with few hidden posts' => 1,
+	'with very many'        => 11,
+) );
+
+it( 'goes by the first choice when a post has two, as the SEO plugin does', function () {
+	$shown  = a_post( 'A walnut order form' );
+	$hidden = a_post( 'Thank you for your walnut order' );
+	choose_unnoticed( $shown, false );
+	choose_unnoticed( $shown, true );
+	choose_unnoticed( $hidden, true );
+	choose_unnoticed( $hidden, false );
+	do_action( 'ikes_fast_site_search_reindex', array( $shown, $hidden ) );
+	end_request();
+
+	expect_visitors_find( 'walnut', 'order', array( $shown ) );
+} )->skip( fn () => has_seo_plugin( 'aioseo' ) || has_seo_plugin( 'tsf' ), 'AllInOneSeoTest has the same, and The SEO Framework itself goes by any of them.' );
+
+it( 'goes by the field that the SEO plugin reads when a post has another one with the same name in capitals', function ( bool $is_hidden ) {
+	$post = a_post( 'A walnut order form' );
+	choose_unnoticed( $post, ! $is_hidden, in_capitals: true );
+	choose_unnoticed( $post, $is_hidden );
+	do_action( 'ikes_fast_site_search_reindex', $post );
+	end_request();
+
+	expect_visitors_find( 'walnut', 'order', $is_hidden ? array() : array( $post ) );
+} )->with( array(
+	'which hides it' => true,
+	'which shows it' => false,
+) )->skip( fn () => has_seo_plugin( 'aioseo' ) || has_seo_plugin( 'tsf' ), 'All in One SEO has a table of its own, and The SEO Framework itself goes by any of them.' );
+
+it( 'takes only that for a choice which the SEO plugin takes for one, and not the same in capitals', function () {
+	$post = a_post( 'A walnut order form' );
+	choose_unnoticed( $post, true );
+	$GLOBALS['wpdb']->query( "UPDATE {$GLOBALS['wpdb']->postmeta} SET meta_value = UPPER( meta_value ) WHERE post_id = $post" );
+	wp_cache_flush();
+	do_action( 'ikes_fast_site_search_reindex', $post );
+	end_request();
+
+	expect_visitors_find( 'walnut', 'order', array( $post ) );
+} )->skip( fn () => ! in_array( seo_plugins()[0], array( 'rankmath', 'seopress' ), true ), 'The choices of the others are numbers.' );
+
+it( 'lets a site decide otherwise for some of very many posts', function () {
+	$shown = a_post( 'A walnut order form' );
+	$other = a_post( 'Another walnut order form' );
+	$first = a_post( 'Thank you for your walnut order' );
+	enter( $first, array( 'hidden' => true ) );
+	copy_post( $first, 12 );
+	$change = fn ( array $post_ids ) => array( ...array_diff( $post_ids, array( $first, $first + 7 ) ), $other );
+	$search = fn () => found_by_wordpress( 'walnut order', array( 'orderby' => 'ID', 'order' => 'ASC' ) );
+
+	[ $found, $thrown_away ] = without_long_selects( fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, $search ) );
+
+	expect( $found )->toBe( array( $shown, $first, $first + 7 ) )->and( $thrown_away )->toBe( array() );
+} )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts from WordPress\'s own search itself.' );
+
+it( 'finds nothing rather than a hidden post when a site hides too many others for a host that throws long statements away', function () {
+	a_post( 'A walnut order form' );
+	$first = a_post( 'Thank you for your walnut order' );
+	enter( $first, array( 'hidden' => true ) );
+	copy_post( $first, 10 );
+	$change = fn ( array $post_ids ) => array( ...$post_ids, ...range( $first + 5000, $first + 9000 ) );
+
+	// WordPress then takes the rows of the statement before, which was for the hidden posts.
+	[ $found ] = without_long_selects( fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, fn () => found_by_wordpress( 'walnut order' ) ) );
+
+	expect( $found )->toBe( array() );
 } );
 
 it( 'lets a site decide otherwise for a post', function () {

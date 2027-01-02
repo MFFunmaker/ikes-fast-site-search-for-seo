@@ -6,6 +6,13 @@
 
 beforeEach( fn () => empty_seo_site() );
 
+/**
+ * The custom field in which the SEO plugin keeps the description of a post.
+ */
+function description_field(): string {
+	return array( 'yoast' => '_yoast_wpseo_metadesc', 'rankmath' => 'rank_math_description', 'seopress' => '_seopress_titles_desc', 'tsf' => '_genesis_description' )[ seo_plugins()[0] ];
+}
+
 it( 'has a post read again when something changes that is in the index', function ( array $entry ) {
 	$post  = a_post( 'Oak chair' );
 	$other = a_post( 'Pine shelf' );
@@ -18,6 +25,12 @@ it( 'has a post read again when something changes that is in the index', functio
 	'its title'            => array( array( 'title' => 'Macadamia board' ) ),
 	'its description'      => array( array( 'description' => 'Shelves with a pistachio colour' ) ),
 ) );
+
+it( 'has a post read again when it gets a text that is only a 0', function () {
+	$post = a_post( 'Oak chair' );
+
+	expect( asked_for( fn () => enter( $post, array( 'description' => '0' ) ) ) )->toBe( array( $post ) );
+} )->skip( fn () => has_seo_plugin( 'rankmath' ) || has_seo_plugin( 'aioseo' ), 'Rank Math and All in One SEO take a 0 for nothing.' );
 
 it( 'has a post read again when its keyphrases change', function () {
 	$post = a_post( 'Oak chair' );
@@ -78,6 +91,39 @@ it( 'has the right posts read again when a field is deleted from all of them at 
 	expect( found( 'pistachio' ) )->toBe( array() );
 } )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
 
+it( 'has the right posts read again when a field is deleted from all of them and WordPress names one', function () {
+	$posts = array( a_post( 'Oak chair' ), a_post( 'Oak table' ), a_post( 'Oak shelf' ) );
+	enter( $posts[1], array( 'description' => 'Pistachio colour' ) );
+	enter( $posts[2], array( 'description' => 'Macadamia colour' ) );
+
+	// WordPress takes no notice of the post then, and tells it nevertheless.
+	expect( asked_for( fn () => delete_metadata( 'post', $posts[0], description_field(), '', true ) ) )->toEqualCanonicalizing( array( $posts[1], $posts[2] ) );
+
+	end_request();
+	expect( found( 'pistachio' ) )->toBe( array() )->and( found( 'macadamia' ) )->toBe( array() );
+} )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
+it( 'asks in short statements for the posts from which a field is deleted', function () {
+	[ $asked, $thrown_away ] = without_long_selects( fn () => asked_for( fn () => do_action( 'delete_post_meta', range( 1, 50_000 ), 0, description_field(), '' ) ) );
+
+	expect( $thrown_away )->toBe( array() )->and( $asked )->toBeArray();
+} )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
+// The database finds the field also by this name, and WordPress tells only the name that it was asked for.
+it( 'has a post read again when the name of the field was written in capitals', function ( Closure $change, bool $has_another ) {
+	$post = a_post( 'Oak chair' );
+	enter( $post, array( 'description' => 'Pistachio colour' ) );
+
+	expect( asked_for( fn () => $change( $post, strtoupper( description_field() ) ) ) )->toBe( array( $post ) );
+
+	end_request();
+	expect( found( 'pistachio' ) )->toBe( array() )->and( found( 'macadamia' ) )->toBe( $has_another ? array( $post ) : array() );
+} )->with( array(
+	'to change it'                => array( fn ( int $id, string $name ) => update_post_meta( $id, $name, 'Macadamia colour' ), true ),
+	'to delete it'                => array( fn ( int $id, string $name ) => delete_post_meta( $id, $name ), false ),
+	'to delete it from all posts' => array( fn ( int $id, string $name ) => delete_post_meta_by_key( $name ), false ),
+) )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
 it( 'lets people save also when it cannot look up what that changes in the index', function () {
 	$post = a_post( 'Oak chair' );
 	enter( $post, array( 'title' => 'Macadamia', 'description' => 'Walnut colour' ) );
@@ -95,7 +141,7 @@ it( 'lets people save also when it cannot look up what that changes in the index
 	expect( found( 'macadamia' ) )->toBe( array() )
 		->and( found( 'pistachio' ) )->toBe( array( $post ) )
 		// All in One SEO has its description in a table.
-		->and( found( 'walnut' ) )->toBe( has_seo_plugin( 'aioseo' ) ? array( $post ) : array() );
+		->and( found( 'walnut' ) )->toBe( seo_plugins()[0] === 'aioseo' ? array( $post ) : array() );
 } );
 
 it( 'notices within the hour that a post is hidden when it was saved while a plugin was off for a moment', function ( Closure $plugins ) {

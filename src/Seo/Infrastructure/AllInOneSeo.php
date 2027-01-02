@@ -11,8 +11,12 @@ use RuntimeException;
  */
 final class AllInOneSeo implements SeoPlugin {
 
-	/** The post itself says what to do, and not the usual settings, and it says noindex. */
-	private const string HIDDEN = 'robots_default = 0 AND robots_noindex = 1';
+	/**
+	 * The post itself says what to do, and not the usual settings, and it says noindex. The first entry counts here, too. The table is
+	 * read once for that, as PostMeta::select() does it, and for the same reason.
+	 */
+	private const string HIDDEN = 'SELECT post_id FROM ( SELECT MIN( post_id ) AS post_id FROM %i GROUP BY post_id + 0'
+		. ' HAVING MIN( id ) = MIN( IF( robots_default = 0 AND robots_noindex = 1, id, NULL ) ) ) AS chosen';
 
 	/**
 	 * "#post_title", "#custom_field-price" and the like. People write "#1" and "#cabinets" themselves, so only names that
@@ -44,14 +48,18 @@ final class AllInOneSeo implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return self::ids( $this->rows( 'SELECT post_id FROM %i WHERE ' . self::HIDDEN ) );
+		return self::ids( $this->rows( self::HIDDEN ) );
+	}
+
+	public function select_hidden_posts(): string {
+		return self::has_table() ? $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table() ) : ''; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
 	}
 
 	/**
 	 * Its custom fields are only copies of what is in its table, for plugins that translate them.
 	 */
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return array();
+	public function has_custom_field( string $name ): bool {
+		return false;
 	}
 
 	/**
@@ -74,7 +82,8 @@ final class AllInOneSeo implements SeoPlugin {
 		$before   = $this->before[ $post_id ] ?? new SeoEntry();
 		unset( $this->before[ $post_id ] );
 
-		return $is_known && $before == ( $this->entries( array( $post_id ) )[ $post_id ] ?? new SeoEntry() ) ? array() : array( $post_id ); // phpcs:ignore Universal.Operators.StrictComparisons -- Two entries with the same in them are the same.
+		// Two entries are never the same object, and with "==" the keyphrase "00042" would be the same as "42".
+		return $is_known && (array) $before === (array) ( $this->entries( array( $post_id ) )[ $post_id ] ?? new SeoEntry() ) ? array() : array( $post_id );
 	}
 
 	/**
@@ -119,15 +128,10 @@ final class AllInOneSeo implements SeoPlugin {
 	 * @return list<array<string, string|null>>
 	 */
 	private function rows( string $sql, array $values = array() ): array {
-		global $wpdb;
-
-		$table = $wpdb->prefix . 'aioseo_posts';
-
 		try {
-			return Database::rows( $sql, array( $table, ...$values ) );
+			return Database::rows( $sql, array( self::table(), ...$values ) );
 		} catch ( RuntimeException $error ) {
-			// Right after it was turned on it may not have made its table yet, and then nobody has entered anything.
-			if ( Database::rows( 'SHOW TABLES LIKE %s', array( $wpdb->esc_like( $table ) ) ) ) {
+			if ( self::has_table() ) {
 				throw $error;
 			}
 
@@ -142,5 +146,17 @@ final class AllInOneSeo implements SeoPlugin {
 	 */
 	private static function ids( array $rows ): array {
 		return array_map( intval( ... ), array_column( $rows, 'post_id' ) );
+	}
+
+	/**
+	 * Right after it was turned on it may not have made its table yet, and then nobody has entered anything. Each site of a
+	 * network has one of its own.
+	 */
+	private static function has_table(): bool {
+		return Database::rows( 'SHOW TABLES LIKE %s', array( $GLOBALS['wpdb']->esc_like( self::table() ) ) ) !== array();
+	}
+
+	private static function table(): string {
+		return $GLOBALS['wpdb']->prefix . 'aioseo_posts';
 	}
 }

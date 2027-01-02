@@ -84,16 +84,23 @@ nothing, and placeholders such as `%%title%%` are taken out of the texts.
 ### Hidden posts
 
 They aren't in the index, but the index doesn't answer every search. WordPress still answers a phrase in quotation marks, an -excluded word,
-a search for nothing, which shows everything, the feed of the comments on what is found, a form that goes to `admin-post.php`, a search that
-another plugin has changed, and all of them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the
-hidden posts out of all these searches, too. If it can't look up which posts are hidden, such a search finds nothing.
+a search for nothing, which shows everything, the feed of the comments on what is found, a search that another plugin has changed, and all of
+them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the hidden posts out of all these searches,
+too. If it can't look up which posts are hidden, such a search finds nothing.
+
+WordPress gets a list of the hidden posts as long as its whole statement has no more than 14,000 bytes with it, which is enough for about 2,000
+of them. Otherwise the database looks them up within the search itself, so that the statement stays short. Some hosts throw long ones away,
+such as WP Engine every SELECT with more than 16,384 bytes. The search can still be too long: when it is so without this plugin, when the
+filter below hides or shows thousands of other posts, or when The SEO Framework adds a list of its own. On such a host it finds nothing then.
+WordPress would give the rows of the statement before, and those would be the hidden posts, so this plugin takes them away.
 
 A list is no search, so it shows them: the blog, a category, and what REST gives without words.
 
 People who may edit posts still find them in the admin and in the editor, and with an app that also asks for drafts or says that it edits, but
-not on the site itself, nor with `wp post list --s=…`. Code that searches with `suppress_filters` finds them, too, which is usual for
-`get_posts()`: it often looks for something that visitors never see, such as the page with a certain shortcode. And so does a search that goes
-past `WP_Query`.
+not on the site itself, nor with `wp post list --s=…`. Who may only edit pages, or another type of posts, finds them in a search for this
+type. Fast Site Search has the same rule for what the owner has left out. Code that searches with `suppress_filters` finds them, too, which is
+usual for `get_posts()`: it often looks for something that visitors never see, such as the page with a certain shortcode. And so does a search
+that goes past `WP_Query`.
 
 On a network, a page can search another site with `switch_to_blog()`. If that site uses another SEO plugin than the page's own site, WordPress
 finds what is hidden there, for example when it answers a phrase. The index doesn't have it.
@@ -108,7 +115,9 @@ something has changed that is in the index, and not for a new score or the like.
 Nobody hears of what a script writes straight into the database, nor of what is saved while this plugin or the SEO plugin is off for a moment.
 So with Fast Site Search's hourly check all hidden posts are read again, which takes them out of the index if they are in it. Its daily check
 looks again at the posts that aren't in the index, so it finds those that are no longer hidden. Only other texts go unnoticed then, because
-the post itself is the same. Save such posts, call `do_action( 'ikes_fast_site_search_reindex', $post_ids )`, or make a new index.
+the post itself is the same. So does a custom field that gets another name with `update_metadata_by_mid()`: WordPress tells only the new one,
+and to look up the old one would cost a query for each custom field that WooCommerce saves. Save such posts, call
+`do_action( 'ikes_fast_site_search_reindex', $post_ids )`, or make a new index.
 
 Another SEO plugin is another version of the fields, so the index is made anew in the background.
 
@@ -143,8 +152,8 @@ and with this plugin, measured in turns:
 
 - **A new index** takes longer because there is more text to read. When nobody has entered anything in the SEO plugin, it takes no longer.
 - **A search by the index** needs no query more. It finds more posts, by the words in these texts.
-- **A phrase** needs one query more, for the hidden posts. With 5,000 of them, in Yoast SEO, it took 91 ms instead of 83. With Rank Math it
-  needs two, and the first one reads a list of choices that nearly every post has.
+- **A phrase** needs one query more, for the hidden posts. With 1,000 of them, in Yoast SEO, it took 81 ms instead of 78, and with 5,000 of
+  them 100 ms, because the database then looks them up twice. With Rank Math the query reads a list of choices that nearly every post has.
 - **A phrase on a site with 100,000 posts**, 1,000 of them hidden, took 0.8 s. With this plugin it took as long with Yoast SEO, 0.96 s with
   Rank Math, and 1.1 s with All in One SEO, whose table has no database index for what is hidden.
 - **A page without a search** takes less than 0.1 ms longer, of 24 ms.

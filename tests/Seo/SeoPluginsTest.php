@@ -25,8 +25,12 @@ function an_seo_plugin( array $entries, string $custom_field ): SeoPlugin {
 			return array_keys( array_filter( $this->entries, fn ( SeoEntry $entry ) => $entry->is_hidden ) );
 		}
 
-		public function posts_changed_by( string $custom_field, int $post_id ): array {
-			return $custom_field === $this->custom_field ? array( $post_id ) : array();
+		public function select_hidden_posts(): string {
+			return $this->hidden_posts() ? "SELECT $this->custom_field" : '';
+		}
+
+		public function has_custom_field( string $name ): bool {
+			return $name === $this->custom_field;
 		}
 	};
 }
@@ -38,7 +42,14 @@ it( 'hides a post that is hidden in one of two plugins', function () {
 	);
 
 	expect( array_map( fn ( SeoEntry $entry ) => $entry->is_hidden, $plugins->entries( array( 1, 2, 3 ) ) ) )->toBe( array( 1 => true, 2 => true, 3 => false ) )
-		->and( $plugins->hidden_posts() )->toBe( array( 1, 2 ) );
+		->and( $plugins->hidden_posts() )->toBe( array( 1, 2 ) )
+		->and( $plugins->select_hidden_posts() )->toBe( 'SELECT post_id FROM ( SELECT a UNION ALL SELECT b ) AS hidden_posts' );
+} );
+
+it( 'asks only the plugin that can hide posts', function () {
+	$plugins = new SeoPlugins( an_seo_plugin( array( 1 => new SeoEntry() ), 'a' ), an_seo_plugin( array( 2 => new SeoEntry( true ) ), 'b' ) );
+
+	expect( $plugins->select_hidden_posts() )->toBe( 'SELECT b' );
 } );
 
 it( 'has the texts of both, and the same text only once', function () {
@@ -59,7 +70,5 @@ it( 'has the texts of both, and the same text only once', function () {
 it( 'follows the custom fields of both', function () {
 	$plugins = new SeoPlugins( an_seo_plugin( array(), 'a' ), an_seo_plugin( array(), 'b' ) );
 
-	expect( $plugins->posts_changed_by( 'a', 1 ) )->toBe( array( 1 ) )
-		->and( $plugins->posts_changed_by( 'b', 2 ) )->toBe( array( 2 ) )
-		->and( $plugins->posts_changed_by( 'c', 3 ) )->toBe( array() );
+	expect( array_map( $plugins->has_custom_field( ... ), array( 'a', 'b', 'c' ) ) )->toBe( array( true, true, false ) );
 } );

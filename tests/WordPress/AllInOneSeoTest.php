@@ -1,5 +1,7 @@
 <?php
 
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\AllInOneSeo;
+
 beforeEach( fn () => seo_plugins() === array( 'aioseo' ) ? empty_seo_site() : $this->markTestSkipped( 'Only with All in One SEO.' ) );
 
 it( 'finds a post by each of its keyphrases', function () {
@@ -25,6 +27,14 @@ it( 'finds a post by the keyphrases that version 4 has saved', function () {
 	expect( found( 'hazelnut' ) )->toBe( array( $post ) )
 		->and( found( 'cashew' ) )->toBe( array( $post ) )
 		->and( found( 'keyphrase' ) )->toBe( array() );
+} );
+
+it( 'follows a keyphrase that is another one and yet the same number', function () {
+	$post = a_post( 'Oak chair' );
+	enter( $post, array( 'keyphrases' => array( '00042' ) ) );
+
+	expect( asked_for( fn () => enter( $post, array( 'keyphrases' => array( '42' ) ) ) ) )->toBe( array( $post ) );
+	expect( found( '42' ) )->toBe( array( $post ) )->and( found( '00042' ) )->toBe( array() );
 } );
 
 it( 'does not mind when the keyphrases in its table are broken', function () {
@@ -204,17 +214,21 @@ it( 'takes the same one as the plugin when a post is in its table twice, as coul
 
 	$table = $wpdb->prefix . 'aioseo_posts';
 	$post  = a_post( 'Thank you for your walnut order' );
+	$shown = a_post( 'A walnut order form' );
 	enter( $post, array( 'hidden' => true, 'title' => 'Macadamia' ) );
+	enter( $shown, array( 'hidden' => false, 'title' => 'Cashew' ) );
 	$wpdb->query( "ALTER TABLE $table DROP INDEX ndx_aioseo_posts_post_id" );
 
 	try {
 		expect( $wpdb->insert( $table, array( 'post_id' => $post, 'title' => 'Pistachio', 'robots_default' => 1, 'created' => '2026-01-01 00:00:00', 'updated' => '2026-01-01 00:00:00' ) ) )->toBe( 1 );
-		do_action( 'ikes_fast_site_search_reindex', $post );
+		choose_unnoticed( $shown, true );
+		do_action( 'ikes_fast_site_search_reindex', array( $post, $shown ) );
 		end_request();
 
 		expect( aioseo()->meta->title->getPostTitle( $post ) )->toContain( 'Macadamia' )
-			->and( found( 'walnut' ) )->toBe( array() )
-			->and( found( '"walnut order"' ) )->toBe( array() );
+			->and( aioseo()->meta->title->getPostTitle( $shown ) )->toContain( 'Cashew' )
+			->and( found( 'walnut' ) )->toBe( array( $shown ) )
+			->and( found( '"walnut order"' ) )->toBe( array( $shown ) );
 	} finally {
 		$wpdb->query( "DELETE FROM $table" );
 		$wpdb->query( "ALTER TABLE $table ADD UNIQUE KEY ndx_aioseo_posts_post_id (post_id)" );
@@ -234,7 +248,9 @@ it( 'takes a table that is not there yet for one in which nobody has entered any
 
 		expect( found( 'oak' ) )->toBe( array( $post ) )
 			->and( found( '"oak chair"' ) )->toBe( array( $post ) )
-			->and( index()->failures )->toBe( array() );
+			->and( index()->failures )->toBe( array() )
+			// With another SEO plugin beside it that hides very many posts, WordPress's statement would ask for this, too.
+			->and( ( new AllInOneSeo() )->select_hidden_posts() )->toBe( '' );
 	} finally {
 		$wpdb->query( "RENAME TABLE {$table}_away TO $table" );
 	}
