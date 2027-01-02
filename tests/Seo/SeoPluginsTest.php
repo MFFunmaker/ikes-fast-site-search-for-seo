@@ -43,7 +43,7 @@ it( 'hides a post that is hidden in one of two plugins', function () {
 
 	expect( array_map( fn ( SeoEntry $entry ) => $entry->is_hidden, $plugins->entries( array( 1, 2, 3 ) ) ) )->toBe( array( 1 => true, 2 => true, 3 => false ) )
 		->and( $plugins->hidden_posts() )->toBe( array( 1, 2 ) )
-		->and( $plugins->select_hidden_posts() )->toBe( 'SELECT a UNION SELECT b' );
+		->and( $plugins->select_hidden_posts() )->toBe( 'SELECT post_id FROM ( SELECT a UNION ALL SELECT b ) AS hidden_posts' );
 } );
 
 it( 'asks only the plugin that can hide posts', function () {

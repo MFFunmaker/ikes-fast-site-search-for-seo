@@ -32,7 +32,10 @@ final readonly class SeoPlugins implements SeoPlugin {
 	}
 
 	public function select_hidden_posts(): string {
-		return implode( ' UNION ', array_filter( array_map( fn ( SeoPlugin $plugin ) => $plugin->select_hidden_posts(), $this->plugins ) ) );
+		$statements = array_filter( array_map( fn ( SeoPlugin $plugin ) => $plugin->select_hidden_posts(), $this->plugins ) );
+
+		// As a table of their own, because a database that gets them after NOT IN looks up both again for each post of the site.
+		return count( $statements ) > 1 ? 'SELECT post_id FROM ( ' . implode( ' UNION ALL ', $statements ) . ' ) AS hidden_posts' : implode( '', $statements );
 	}
 
 	public function has_custom_field( string $name ): bool {

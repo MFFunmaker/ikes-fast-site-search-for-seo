@@ -20,7 +20,7 @@ interface SeoPlugin {
 	public function hidden_posts(): array;
 
 	/**
-	 * @return string The statement that gives these posts. It is short however many they are. Empty when none can be hidden.
+	 * @return string The statement that gives these posts as post_id. It is short however many they are. Empty when none can be hidden.
 	 */
 	public function select_hidden_posts(): string;
 
