@@ -18,7 +18,8 @@ final readonly class RankMath implements SeoPlugin {
 	/** The list of choices, serialized. */
 	private const string ROBOTS = 'rank_math_robots';
 
-	private const string NOINDEX = '"noindex"';
+	private const string NOINDEX     = '"noindex"';
+	private const string HAS_NOINDEX = '%' . self::NOINDEX . '%';
 
 	/** With commas between them. */
 	private const string KEYPHRASES = 'rank_math_focus_keyword';
@@ -53,7 +54,11 @@ final readonly class RankMath implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return self::chosen( $this->noindex_posts() );
+		return Database::ids( $this->select_hidden_posts() );
+	}
+
+	public function select_hidden_posts(): string {
+		return $this->meta->select( self::ROBOTS, self::HAS_NOINDEX, self::noindex_types( get_option( 'rank-math-options-titles' ) ) );
 	}
 
 	public function posts_changed_by( string $custom_field, int $post_id ): array {
@@ -74,7 +79,7 @@ final readonly class RankMath implements SeoPlugin {
 	 * @return list<int>
 	 */
 	private function noindex_posts(): array {
-		return $this->meta->posts_with( self::ROBOTS, '%' . self::NOINDEX . '%' );
+		return $this->meta->posts_with( self::ROBOTS, self::HAS_NOINDEX );
 	}
 
 	/**

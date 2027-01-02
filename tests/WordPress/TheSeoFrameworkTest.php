@@ -2,6 +2,7 @@
 
 use The_SEO_Framework\Data\Plugin as Settings;
 use The_SEO_Framework\Data\Plugin\Post;
+use The_SEO_Framework\Front\Query;
 
 /**
  * The SEO Framework leaves posts out of the site's search itself, in one of two ways. Both have to go on working beside the
@@ -99,6 +100,31 @@ it( 'finds the posts of a type that The SEO Framework leaves alone, and follows 
 	end_request();
 	expect( visitor_finds( 'oak' )['titles'] )->toBe( array() )
 		->and( visitor_finds( '"oak chair"' )['titles'] )->toBe( array() );
+} );
+
+it( 'keeps very many posts out also where the host throws long statements away', function () {
+	with_filter( 'the_seo_framework_forced_supported_post_types', fn () => array( 'page' ), fn () => Settings::update_option( 'disabled_post_types', array( 'post' => 1 ) ) );
+	$shown  = a_post( 'A walnut order form', more: array( 'post_type' => 'page' ) );
+	$ticked = a_post( 'Thank you for your walnut order' );
+	$hidden = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $ticked, array( 'hidden' => true ) );
+	enter( $hidden, array( 'hidden' => true ) );
+	copy_post( $hidden, 12 );
+
+	$search = fn () => without_long_selects( fn () => found_by_wordpress( 'walnut order', array( 'post_type' => array( 'post', 'page' ), 'orderby' => 'ID', 'order' => 'ASC' ) ) );
+
+	// The SEO Framework itself adds a list of all these posts, and the host would throw that away. WordPress would give the rows of
+	// the statement before.
+	expect( warnings_of( fn () => expect( $search() )->toBe( array( array(), array() ) ) ) )->toHaveCount( 1 );
+
+	// That is one of its two ways. In the other it only looks at what was found.
+	remove_action( 'pre_get_posts', array( Query::class, 'alter_search_query_in' ), 9999 );
+
+	try {
+		expect( $search() )->toBe( array( array( $shown, $ticked ), array() ) );
+	} finally {
+		add_action( 'pre_get_posts', array( Query::class, 'alter_search_query_in' ), 9999 );
+	}
 } );
 
 it( 'has nothing read again when another setting changes', function () {

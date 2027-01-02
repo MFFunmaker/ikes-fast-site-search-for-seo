@@ -20,6 +20,11 @@ interface SeoPlugin {
 	public function hidden_posts(): array;
 
 	/**
+	 * @return string The statement that gives these posts. It is short however many they are. Empty when none can be hidden.
+	 */
+	public function select_hidden_posts(): string;
+
+	/**
 	 * @param string $custom_field That was added, changed or is about to be deleted.
 	 * @param int    $post_id      0 when it is about to be deleted from all posts at once.
 	 *

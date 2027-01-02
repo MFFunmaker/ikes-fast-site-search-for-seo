@@ -33,6 +33,10 @@ final readonly class SeoPlugins implements SeoPlugin {
 		return $this->posts( fn ( SeoPlugin $plugin ) => $plugin->hidden_posts() );
 	}
 
+	public function select_hidden_posts(): string {
+		return implode( ' UNION ', array_filter( array_map( fn ( SeoPlugin $plugin ) => $plugin->select_hidden_posts(), $this->plugins ) ) );
+	}
+
 	public function posts_changed_by( string $custom_field, int $post_id ): array {
 		return $this->posts( fn ( SeoPlugin $plugin ) => $plugin->posts_changed_by( $custom_field, $post_id ) );
 	}

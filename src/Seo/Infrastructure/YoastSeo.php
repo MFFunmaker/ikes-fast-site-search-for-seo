@@ -45,7 +45,11 @@ final readonly class YoastSeo implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return $this->meta->posts_with( self::NOINDEX, '1' );
+		return Database::ids( $this->select_hidden_posts() );
+	}
+
+	public function select_hidden_posts(): string {
+		return $this->meta->select( self::NOINDEX, '1' );
 	}
 
 	public function posts_changed_by( string $custom_field, int $post_id ): array {

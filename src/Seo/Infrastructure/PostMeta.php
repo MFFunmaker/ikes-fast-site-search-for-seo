@@ -40,6 +40,30 @@ final readonly class PostMeta {
 	}
 
 	/**
+	 * When a post has the field twice, the first one counts, as in of().
+	 *
+	 * @param string       $value       What to look for, with "%" for anything.
+	 * @param list<string> $other_types Types of posts that don't count.
+	 *
+	 * @return string The statement that gives the posts whose field has this value.
+	 */
+	public function select( string $key, string $value, array $other_types = array() ): string {
+		global $wpdb;
+
+		$sql    = 'SELECT post_id FROM %i AS field WHERE meta_key = %s AND meta_value LIKE %s'
+			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id AND earlier.meta_key = field.meta_key AND earlier.meta_id < field.meta_id )';
+		$values = array( $wpdb->postmeta, $key, $value, $wpdb->postmeta );
+
+		if ( $other_types ) {
+			// With EXISTS, MariaDB reads the types of all posts.
+			$sql   .= ' AND ( SELECT post_type FROM %i WHERE ID = field.post_id ) NOT IN (' . Database::marks( $other_types, '%s' ) . ')';
+			$values = array( ...$values, $wpdb->posts, ...$other_types );
+		}
+
+		return $wpdb->prepare( $sql, $values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql has only placeholders.
+	}
+
+	/**
 	 * @param string $value What to look for, with "%" for anything.
 	 *
 	 * @return list<int> With a post twice if it has the field twice.

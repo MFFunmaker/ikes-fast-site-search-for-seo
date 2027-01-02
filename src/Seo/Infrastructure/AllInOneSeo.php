@@ -11,8 +11,9 @@ use RuntimeException;
  */
 final class AllInOneSeo implements SeoPlugin {
 
-	/** The post itself says what to do, and not the usual settings, and it says noindex. */
-	private const string HIDDEN = 'robots_default = 0 AND robots_noindex = 1';
+	/** The post itself says what to do, and not the usual settings, and it says noindex. The first entry counts here, too. */
+	private const string HIDDEN = 'SELECT post_id FROM %i AS entry WHERE robots_default = 0 AND robots_noindex = 1'
+		. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = entry.post_id AND earlier.id < entry.id )';
 
 	/**
 	 * "#post_title", "#custom_field-price" and the like. People write "#1" and "#cabinets" themselves, so only names that
@@ -44,7 +45,11 @@ final class AllInOneSeo implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return self::ids( $this->rows( 'SELECT post_id FROM %i WHERE ' . self::HIDDEN ) );
+		return self::ids( $this->rows( self::HIDDEN, array( self::table() ) ) );
+	}
+
+	public function select_hidden_posts(): string {
+		return $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table(), self::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
 	}
 
 	/**
@@ -119,15 +124,11 @@ final class AllInOneSeo implements SeoPlugin {
 	 * @return list<array<string, string|null>>
 	 */
 	private function rows( string $sql, array $values = array() ): array {
-		global $wpdb;
-
-		$table = $wpdb->prefix . 'aioseo_posts';
-
 		try {
-			return Database::rows( $sql, array( $table, ...$values ) );
+			return Database::rows( $sql, array( self::table(), ...$values ) );
 		} catch ( RuntimeException $error ) {
 			// Right after it was turned on it may not have made its table yet, and then nobody has entered anything.
-			if ( Database::rows( 'SHOW TABLES LIKE %s', array( $wpdb->esc_like( $table ) ) ) ) {
+			if ( Database::rows( 'SHOW TABLES LIKE %s', array( $GLOBALS['wpdb']->esc_like( self::table() ) ) ) ) {
 				throw $error;
 			}
 
@@ -142,5 +143,9 @@ final class AllInOneSeo implements SeoPlugin {
 	 */
 	private static function ids( array $rows ): array {
 		return array_map( intval( ... ), array_column( $rows, 'post_id' ) );
+	}
+
+	private static function table(): string {
+		return $GLOBALS['wpdb']->prefix . 'aioseo_posts';
 	}
 }

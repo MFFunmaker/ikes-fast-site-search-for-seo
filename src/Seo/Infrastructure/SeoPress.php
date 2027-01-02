@@ -41,7 +41,11 @@ final readonly class SeoPress implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return $this->meta->posts_with( self::NOINDEX, 'yes' );
+		return Database::ids( $this->select_hidden_posts() );
+	}
+
+	public function select_hidden_posts(): string {
+		return $this->meta->select( self::NOINDEX, 'yes' );
 	}
 
 	public function posts_changed_by( string $custom_field, int $post_id ): array {

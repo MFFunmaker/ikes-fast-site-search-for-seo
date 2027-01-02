@@ -88,6 +88,11 @@ a search for nothing, which shows everything, the feed of the comments on what i
 another plugin has changed, and all of them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the
 hidden posts out of all these searches, too. If it can't look up which posts are hidden, such a search finds nothing.
 
+WordPress gets a list of up to 1,000 hidden posts. When there are more, the database looks them up within the search itself, so that the
+statement stays short. Some hosts throw long ones away, such as WP Engine every SELECT with more than 16,384 bytes. WordPress then gives the
+rows of the statement before, and those would be the hidden posts. The search can still be too long: when the filter below hides or shows
+thousands of other posts, or when The SEO Framework adds a list of its own. On such a host it finds nothing then.
+
 A list is no search, so it shows them: the blog, a category, and what REST gives without words.
 
 People who may edit posts still find them in the admin and in the editor, and with an app that also asks for drafts or says that it edits, but
@@ -143,8 +148,8 @@ and with this plugin, measured in turns:
 
 - **A new index** takes longer because there is more text to read. When nobody has entered anything in the SEO plugin, it takes no longer.
 - **A search by the index** needs no query more. It finds more posts, by the words in these texts.
-- **A phrase** needs one query more, for the hidden posts. With 5,000 of them, in Yoast SEO, it took 91 ms instead of 83. With Rank Math it
-  needs two, and the first one reads a list of choices that nearly every post has.
+- **A phrase** needs one query more, for the hidden posts. With 1,000 of them, in Yoast SEO, it took 81 ms instead of 78, and with 5,000 of
+  them 100 ms, because the database then looks them up twice. With Rank Math the query reads a list of choices that nearly every post has.
 - **A phrase on a site with 100,000 posts**, 1,000 of them hidden, took 0.8 s. With this plugin it took as long with Yoast SEO, 0.96 s with
   Rank Math, and 1.1 s with All in One SEO, whose table has no database index for what is hidden.
 - **A page without a search** takes less than 0.1 ms longer, of 24 ms.
