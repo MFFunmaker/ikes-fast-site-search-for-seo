@@ -40,7 +40,8 @@ final readonly class PostMeta {
 	}
 
 	/**
-	 * When a post has the field twice, the first one counts, as in of().
+	 * When a post has the field twice, the first one counts, as in of(). And as there, only the very same name counts. For most
+	 * databases one in capitals is the same, and WordPress only takes the one that it was asked for.
 	 *
 	 * @param string       $value       What to look for, with "%" for anything.
 	 * @param list<string> $other_types Types of posts that don't count.
@@ -50,9 +51,11 @@ final readonly class PostMeta {
 	public function select( string $key, string $value, array $other_types = array() ): string {
 		global $wpdb;
 
-		$sql    = 'SELECT post_id FROM %i AS field WHERE meta_key = %s AND meta_value LIKE %s'
-			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id AND earlier.meta_key = field.meta_key AND earlier.meta_id < field.meta_id )';
-		$values = array( $wpdb->postmeta, $key, $value, $wpdb->postmeta );
+		// The first comparison of each name is for the index of the table.
+		$sql    = 'SELECT post_id FROM %i AS field WHERE meta_key = %s AND CAST( meta_key AS BINARY ) = %s AND CAST( meta_value AS BINARY ) LIKE %s'
+			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id AND earlier.meta_key = field.meta_key'
+			. ' AND CAST( earlier.meta_key AS BINARY ) = CAST( field.meta_key AS BINARY ) AND earlier.meta_id < field.meta_id )';
+		$values = array( $wpdb->postmeta, $key, $key, $value, $wpdb->postmeta );
 
 		if ( $other_types ) {
 			// With EXISTS, MariaDB reads the types of all posts.

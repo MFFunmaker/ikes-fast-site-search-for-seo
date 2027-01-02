@@ -319,6 +319,30 @@ it( 'goes by the first choice when a post has two, as the SEO plugin does', func
 	expect_visitors_find( 'walnut', 'order', array( $shown ) );
 } )->skip( fn () => has_seo_plugin( 'aioseo' ) || has_seo_plugin( 'tsf' ), 'AllInOneSeoTest has the same, and The SEO Framework itself goes by any of them.' );
 
+it( 'goes by the field that the SEO plugin reads when a post has another one with the same name in capitals', function ( bool $is_hidden ) {
+	$post = a_post( 'A walnut order form' );
+	choose_unnoticed( $post, ! $is_hidden, in_capitals: true );
+	choose_unnoticed( $post, $is_hidden );
+	do_action( 'ikes_fast_site_search_reindex', $post );
+	end_request();
+
+	expect_visitors_find( 'walnut', 'order', $is_hidden ? array() : array( $post ) );
+} )->with( array(
+	'which hides it' => true,
+	'which shows it' => false,
+) )->skip( fn () => has_seo_plugin( 'aioseo' ) || has_seo_plugin( 'tsf' ), 'All in One SEO has a table of its own, and The SEO Framework itself goes by any of them.' );
+
+it( 'takes only that for a choice which the SEO plugin takes for one, and not the same in capitals', function () {
+	$post = a_post( 'A walnut order form' );
+	choose_unnoticed( $post, true );
+	$GLOBALS['wpdb']->query( "UPDATE {$GLOBALS['wpdb']->postmeta} SET meta_value = UPPER( meta_value ) WHERE post_id = $post" );
+	wp_cache_flush();
+	do_action( 'ikes_fast_site_search_reindex', $post );
+	end_request();
+
+	expect_visitors_find( 'walnut', 'order', array( $post ) );
+} )->skip( fn () => ! in_array( seo_plugins()[0], array( 'rankmath', 'seopress' ), true ), 'The choices of the others are numbers.' );
+
 it( 'lets a site decide otherwise for some of very many posts', function () {
 	$shown = a_post( 'A walnut order form' );
 	$other = a_post( 'Another walnut order form' );

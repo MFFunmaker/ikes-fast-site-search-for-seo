@@ -168,8 +168,11 @@ function enter_in_tsf( int $post_id, array $entry ): void {
 
 /**
  * Writes a choice straight into the database, as a script does that tells nobody. So a post can also have two of them.
+ *
+ * @param bool $in_capitals Writes the name of the custom field in capitals. Most databases take it for the same one, but not
+ *     the SEO plugins.
  */
-function choose_unnoticed( int $post_id, bool $is_hidden ): void {
+function choose_unnoticed( int $post_id, bool $is_hidden, bool $in_capitals = false ): void {
 	global $wpdb;
 
 	if ( has_seo_plugin( 'aioseo' ) ) {
@@ -183,7 +186,7 @@ function choose_unnoticed( int $post_id, bool $is_hidden ): void {
 		'seopress' => array( '_seopress_robots_index', $is_hidden ? 'yes' : '' ),
 		'tsf'      => array( 'exclude_local_search', $is_hidden ? '1' : '0' ),
 	};
-	$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post_id, 'meta_key' => $key, 'meta_value' => $value ) );
+	$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $post_id, 'meta_key' => $in_capitals ? strtoupper( $key ) : $key, 'meta_value' => $value ) );
 }
 
 /**
