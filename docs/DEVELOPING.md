@@ -84,9 +84,9 @@ nothing, and placeholders such as `%%title%%` are taken out of the texts.
 ### Hidden posts
 
 They aren't in the index, but the index doesn't answer every search. WordPress still answers a phrase in quotation marks, an -excluded word,
-a search for nothing, which shows everything, the feed of the comments on what is found, a form that goes to `admin-post.php`, a search that
-another plugin has changed, and all of them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the
-hidden posts out of all these searches, too. If it can't look up which posts are hidden, such a search finds nothing.
+a search for nothing, which shows everything, the feed of the comments on what is found, a search that another plugin has changed, and all of
+them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the hidden posts out of all these searches,
+too. If it can't look up which posts are hidden, such a search finds nothing.
 
 WordPress gets a list of the hidden posts as long as its whole statement has no more than 14,000 bytes with it, which is enough for about 2,000
 of them. Otherwise the database looks them up within the search itself, so that the statement stays short. Some hosts throw long ones away,
@@ -97,9 +97,10 @@ WordPress would give the rows of the statement before, and those would be the hi
 A list is no search, so it shows them: the blog, a category, and what REST gives without words.
 
 People who may edit posts still find them in the admin and in the editor, and with an app that also asks for drafts or says that it edits, but
-not on the site itself, nor with `wp post list --s=…`. Who may only edit pages, or another type of posts, finds those of this type. Code that
-searches with `suppress_filters` finds them, too, which is usual for `get_posts()`: it often looks for something that visitors never see, such
-as the page with a certain shortcode. And so does a search that goes past `WP_Query`.
+not on the site itself, nor with `wp post list --s=…`. Who may only edit pages, or another type of posts, finds them in a search for this
+type. Fast Site Search has the same rule for what the owner has left out. Code that searches with `suppress_filters` finds them, too, which is
+usual for `get_posts()`: it often looks for something that visitors never see, such as the page with a certain shortcode. And so does a search
+that goes past `WP_Query`.
 
 On a network, a page can search another site with `switch_to_blog()`. If that site uses another SEO plugin than the page's own site, WordPress
 finds what is hidden there, for example when it answers a phrase. The index doesn't have it.

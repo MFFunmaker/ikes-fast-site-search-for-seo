@@ -121,24 +121,32 @@ final readonly class HiddenPosts {
 	 * Search has the same rule for what the owner has left out.
 	 */
 	private static function is_for_editors( WP_Query $query ): bool {
-		if ( ! is_user_logged_in() ) {
+		if ( ! self::can_edit_these( $query ) ) {
 			return false;
 		}
 
-		// Some only work on pages, products or another type of their own, and may not edit posts.
-		$types          = array_filter( array_map( get_post_type_object( ... ), (array) $query->get( 'post_type' ) ) );
-		$can_edit_posts = current_user_can( 'edit_posts' );
-		$can_edit_these = $can_edit_posts || array_filter( $types, fn ( WP_Post_Type $type ) => current_user_can( $type->cap->edit_posts ) );
-
-		// Ajax, REST and the page for forms also answer the site itself.
-		if ( ! wp_doing_ajax() && ! wp_is_serving_rest_request() && $GLOBALS['pagenow'] !== 'admin-post.php' ) {
-			return is_admin() && $can_edit_these;
+		if ( ! wp_doing_ajax() && ! wp_is_serving_rest_request() ) {
+			return is_admin();
 		}
 
-		$page = (string) wp_get_raw_referer();
+		$page  = (string) wp_get_raw_referer();
+		$admin = rtrim( admin_url(), '/' );
 
 		// Some browsers only say which site asks. Then the editor still says that it edits.
-		return ( $can_edit_posts && ( $page === '' || str_starts_with( "$page/", admin_url() ) ) )
-			|| ( $can_edit_these && wp_is_serving_rest_request() && ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
+		return $page === '' || $page === $admin || str_starts_with( $page, "$admin/" )
+			|| ( wp_is_serving_rest_request() && ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
+	}
+
+	/**
+	 * Some only work on pages, products or another type of their own, and may not edit posts.
+	 */
+	private static function can_edit_these( WP_Query $query ): bool {
+		if ( ! is_user_logged_in() || current_user_can( 'edit_posts' ) ) {
+			return is_user_logged_in();
+		}
+
+		$types = array_filter( array_map( get_post_type_object( ... ), (array) $query->get( 'post_type' ) ) );
+
+		return (bool) array_filter( $types, fn ( WP_Post_Type $type ) => current_user_can( $type->cap->edit_posts ) );
 	}
 }

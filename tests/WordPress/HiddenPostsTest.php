@@ -103,6 +103,26 @@ it( 'finds a hidden page in the admin for those who only work on pages, and not 
 	}
 } )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts itself then.' );
 
+it( 'finds a hidden page to link to for those who only work on pages, and not on the site itself', function ( string $address ) {
+	$page = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $page, array( 'hidden' => true ) );
+	add_role( 'page_editor', 'Page editor', array( 'read' => true, 'edit_pages' => true ) );
+	$editor = wp_insert_user( array( 'user_login' => 'pages', 'user_pass' => 'x', 'user_email' => 'pages@example.test', 'role' => 'page_editor' ) );
+	$found  = fn ( int $user, string $from ) => array_column( json_decode( open_page( $address, user: $user, from: $from )['html'], true ), 'id' );
+
+	try {
+		expect( $found( $editor, '/wp-admin/post.php' ) )->toBe( array( $page ) )
+			->and( $found( $editor, '' ) )->toBe( array( $page ) )
+			->and( $found( $editor, '/' ) )->toBe( array() )
+			->and( $found( 0, '/wp-admin/post.php' ) )->toBe( array() );
+	} finally {
+		remove_role( 'page_editor' );
+	}
+} )->with( array(
+	'with the search of the editor' => '/index.php?rest_route=/wp/v2/search&subtype=page&search=%22walnut%20order%22',
+	'in the list of pages'          => '/index.php?rest_route=/wp/v2/pages&search=%22walnut%20order%22',
+) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts itself then.' );
+
 it( 'still finds it for them when nobody says which page asks', function ( string $search, string $from ) {
 	$post = a_post( 'Thank you for your walnut order' );
 	enter( $post, array( 'hidden' => true ) );
@@ -128,17 +148,14 @@ it( 'hides a post on the site itself, also from those who work on it', function 
 	}
 } );
 
-it( 'hides a post where a page of the admin answers a form of the site', function ( int $user ) {
+it( 'hides a post from visitors where a page of the admin answers a form of the site', function () {
 	a_post( 'A walnut order form' );
 	enter( a_post( 'Thank you for your walnut order' ), array( 'hidden' => true ) );
+	$results = fn ( int $user ) => open_page( '/wp-admin/admin-post.php?action=find&words=walnut', user: $user, from: '/' )['html'];
 
-	$results = open_page( '/wp-admin/admin-post.php?action=find&words=walnut', user: $user, from: '/' )['html'];
-
-	expect( $results )->toContain( 'A walnut order form' )->not->toContain( 'Thank you' );
-} )->with( array(
-	'for a visitor'             => 0,
-	'for who works on the site' => 1,
-) );
+	expect( $results( 0 ) )->toContain( 'A walnut order form' )->not->toContain( 'Thank you' );
+	expect( $results( 1 ) )->toContain( 'Thank you' );
+} );
 
 it( 'believes no visitor who says that the editor asks', function ( string $address, string $from ) {
 	a_post( 'A walnut order form' );
