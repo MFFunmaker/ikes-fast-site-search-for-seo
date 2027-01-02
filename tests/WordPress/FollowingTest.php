@@ -19,6 +19,12 @@ it( 'has a post read again when something changes that is in the index', functio
 	'its description'      => array( array( 'description' => 'Shelves with a pistachio colour' ) ),
 ) );
 
+it( 'has a post read again when it gets a text that is only a 0', function () {
+	$post = a_post( 'Oak chair' );
+
+	expect( asked_for( fn () => enter( $post, array( 'description' => '0' ) ) ) )->toBe( array( $post ) );
+} )->skip( fn () => has_seo_plugin( 'rankmath' ) || has_seo_plugin( 'aioseo' ), 'Rank Math and All in One SEO take a 0 for nothing.' );
+
 it( 'has a post read again when its keyphrases change', function () {
 	$post = a_post( 'Oak chair' );
 
@@ -76,6 +82,31 @@ it( 'has the right posts read again when a field is deleted from all of them at 
 
 	end_request();
 	expect( found( 'pistachio' ) )->toBe( array() );
+} )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
+it( 'has a post read again when a custom field of its gets another name, as the box for custom fields can do', function () {
+	global $wpdb;
+
+	$post   = a_post( 'Oak chair' );
+	$key    = array( 'yoast' => '_yoast_wpseo_metadesc', 'rankmath' => 'rank_math_description', 'seopress' => '_seopress_titles_desc', 'tsf' => '_genesis_description' )[ seo_plugins()[0] ];
+	$rename = function ( string $name, string $new_name ) use ( $wpdb, $post ): bool {
+		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM $wpdb->postmeta WHERE post_id = %d AND meta_key = %s", $post, $name ) );
+		return update_metadata_by_mid( 'post', $id, 'Pistachio colour', $new_name );
+	};
+	enter( $post, array( 'description' => 'Pistachio colour' ) );
+	expect( found( 'pistachio' ) )->toBe( array( $post ) );
+
+	expect( asked_for( fn () => $rename( $key, 'old_description' ) ) )->toBe( array( $post ) );
+	end_request();
+	expect( found( 'pistachio' ) )->toBe( array() );
+
+	expect( asked_for( fn () => $rename( 'old_description', $key ) ) )->toBe( array( $post ) );
+	end_request();
+	expect( found( 'pistachio' ) )->toBe( array( $post ) );
+
+	// Another plugin can keep a field from being changed.
+	expect( with_filter( 'update_post_metadata_by_mid', '__return_false', fn () => $rename( $key, 'old_description' ), 1 ) )->toBeFalse()
+		->and( get_post_meta( $post, $key, true ) )->toBe( 'Pistachio colour' );
 } )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
 
 it( 'lets people save also when it cannot look up what that changes in the index', function () {

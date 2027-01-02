@@ -81,9 +81,19 @@ final readonly class Plugin {
 
 		$by_field = fn ( mixed $meta_ids, mixed $post_id, mixed $key ) => preg_match( self::CUSTOM_FIELDS, (string) $key ) ? $seo()->posts_changed_by( (string) $key, (int) $post_id ) : array();
 
-		$this->follow( 'added_post_meta', fn ( mixed $meta_id, mixed $post_id, mixed $key, mixed $value ) => $value ? $by_field( $meta_id, $post_id, $key ) : array() );
+		// Some plugins save empty fields for a post that has none yet.
+		$this->follow( 'added_post_meta', fn ( mixed $meta_id, mixed $post_id, mixed $key, mixed $value ) => $value || is_numeric( $value ) ? $by_field( $meta_id, $post_id, $key ) : array() );
 		$this->follow( 'updated_post_meta', $by_field );
 		$this->follow( 'delete_post_meta', $by_field );
+		// A field may be about to get another name. After that, WordPress tells only the new one.
+		$this->follow(
+			'update_post_metadata_by_mid',
+			function ( mixed $check, mixed $meta_id, mixed $value, mixed $new_key ) use ( $by_field ): array {
+				$field = is_string( $new_key ) ? get_metadata_by_mid( 'post', (int) $meta_id ) : false;
+
+				return $field && $field->meta_key !== $new_key ? $by_field( $meta_id, $field->post_id, $field->meta_key ) : array();
+			}
+		);
 
 		// Something may be hidden while nobody is watching: by a script that writes straight into the database, or while one of these
 		// plugins is off for a moment. So once an hour all hidden posts are read again, which takes them out of the index.
