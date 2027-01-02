@@ -79,7 +79,8 @@ final class AllInOneSeo implements SeoPlugin {
 		$before   = $this->before[ $post_id ] ?? new SeoEntry();
 		unset( $this->before[ $post_id ] );
 
-		return $is_known && $before == ( $this->entries( array( $post_id ) )[ $post_id ] ?? new SeoEntry() ) ? array() : array( $post_id ); // phpcs:ignore Universal.Operators.StrictComparisons -- Two entries with the same in them are the same.
+		// Two entries are never the same object, and with "==" the keyphrase "00042" would be the same as "42".
+		return $is_known && (array) $before === (array) ( $this->entries( array( $post_id ) )[ $post_id ] ?? new SeoEntry() ) ? array() : array( $post_id );
 	}
 
 	/**

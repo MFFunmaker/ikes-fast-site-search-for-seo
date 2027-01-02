@@ -27,6 +27,14 @@ it( 'finds a post by the keyphrases that version 4 has saved', function () {
 		->and( found( 'keyphrase' ) )->toBe( array() );
 } );
 
+it( 'follows a keyphrase that is another one and yet the same number', function () {
+	$post = a_post( 'Oak chair' );
+	enter( $post, array( 'keyphrases' => array( '00042' ) ) );
+
+	expect( asked_for( fn () => enter( $post, array( 'keyphrases' => array( '42' ) ) ) ) )->toBe( array( $post ) );
+	expect( found( '42' ) )->toBe( array( $post ) )->and( found( '00042' ) )->toBe( array() );
+} );
+
 it( 'does not mind when the keyphrases in its table are broken', function () {
 	global $wpdb;
 
