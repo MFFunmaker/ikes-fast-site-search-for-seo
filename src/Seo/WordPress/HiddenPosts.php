@@ -5,6 +5,8 @@ namespace IkesFastSiteSearchForSeo\Seo\WordPress;
 use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
 use IkesFastSiteSearchForSeo\Seo\Infrastructure\Database;
 use Throwable;
+use WP_Post_Type;
+use WP_Query;
 
 /**
  * The posts that no visitor should find with the site's search.
@@ -58,8 +60,8 @@ final readonly class HiddenPosts {
 	 *
 	 * @return string These conditions, and that it is none of the hidden posts.
 	 */
-	public function left_out_of( string $where ): string {
-		if ( self::is_for_editors() ) {
+	public function left_out_of( string $where, WP_Query $query ): string {
+		if ( self::is_for_editors( $query ) ) {
 			return $where;
 		}
 
@@ -120,18 +122,28 @@ final readonly class HiddenPosts {
 
 	/**
 	 * Who works on the site has to find these posts, to edit them or to link to them, in the admin or with an app. A page of
-	 * the site itself can ask in the same ways, for example for results while somebody types. Then nobody finds them.
+	 * the site itself can ask in the same ways, for example for results while somebody types. Then nobody finds them. Fast Site
+	 * Search has the same rule for what the owner has left out.
 	 */
-	private static function is_for_editors(): bool {
+	private static function is_for_editors( WP_Query $query ): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		// Some only work on pages, products or another type of their own, and may not edit posts.
+		$types          = array_filter( array_map( get_post_type_object( ... ), (array) $query->get( 'post_type' ) ) );
+		$can_edit_posts = current_user_can( 'edit_posts' );
+		$can_edit_these = $can_edit_posts || array_filter( $types, fn ( WP_Post_Type $type ) => current_user_can( $type->cap->edit_posts ) );
+
 		// Ajax, REST and the page for forms also answer the site itself.
 		if ( ! wp_doing_ajax() && ! wp_is_serving_rest_request() && $GLOBALS['pagenow'] !== 'admin-post.php' ) {
-			return is_admin();
+			return is_admin() && $can_edit_these;
 		}
 
 		$page = (string) wp_get_raw_referer();
 
 		// Some browsers only say which site asks. Then the editor still says that it edits.
-		return current_user_can( 'edit_posts' )
-			&& ( $page === '' || str_starts_with( $page, admin_url() ) || ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
+		return ( $can_edit_posts && ( $page === '' || str_starts_with( "$page/", admin_url() ) ) )
+			|| ( $can_edit_these && wp_is_serving_rest_request() && ( $_GET['context'] ?? '' ) === 'edit' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- It is only compared with a word, and only for who may edit.
 	}
 }

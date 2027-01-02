@@ -137,7 +137,7 @@ final readonly class Plugin {
 				default                                   => $words !== '',
 			};
 
-			return $is_search ? $hidden()->left_out_of( (string) $where ) : $where;
+			return $is_search ? $hidden()->left_out_of( (string) $where, $query ) : $where;
 		};
 
 		// Fast Site Search does its part first, because it was there first.

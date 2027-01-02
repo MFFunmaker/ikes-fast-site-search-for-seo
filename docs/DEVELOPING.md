@@ -96,9 +96,9 @@ thousands of other posts, or when The SEO Framework adds a list of its own. On s
 A list is no search, so it shows them: the blog, a category, and what REST gives without words.
 
 People who may edit posts still find them in the admin and in the editor, and with an app that also asks for drafts or says that it edits, but
-not on the site itself, nor with `wp post list --s=…`. Code that searches with `suppress_filters` finds them, too, which is usual for
-`get_posts()`: it often looks for something that visitors never see, such as the page with a certain shortcode. And so does a search that goes
-past `WP_Query`.
+not on the site itself, nor with `wp post list --s=…`. Who may only edit pages, or another type of posts, finds those of this type. Code that
+searches with `suppress_filters` finds them, too, which is usual for `get_posts()`: it often looks for something that visitors never see, such
+as the page with a certain shortcode. And so does a search that goes past `WP_Query`.
 
 On a network, a page can search another site with `switch_to_blog()`. If that site uses another SEO plugin than the page's own site, WordPress
 finds what is hidden there, for example when it answers a phrase. The index doesn't have it.

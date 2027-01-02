@@ -81,6 +81,28 @@ it( 'still finds a hidden post for those who work on the site', function () {
 	}
 } );
 
+it( 'finds a hidden page in the admin for those who only work on pages, and not for those who only have an account', function () {
+	$page = a_post( 'Thank you for your walnut order', more: array( 'post_type' => 'page' ) );
+	enter( $page, array( 'hidden' => true ) );
+	$search = fn () => found_by_wordpress( 'walnut order', array( 'post_type' => 'page' ) );
+	$log_in = fn ( string $role ) => wp_set_current_user( wp_insert_user( array( 'user_login' => $role, 'user_pass' => 'x', 'user_email' => "$role@example.test", 'role' => $role ) ) );
+	add_role( 'page_editor', 'Page editor', array( 'read' => true, 'edit_pages' => true ) );
+
+	try {
+		$log_in( 'page_editor' );
+		expect( $search() )->toBe( array() );
+		set_current_screen( 'edit-page' );
+		expect( $search() )->toBe( array( $page ) );
+
+		// Another plugin may have a search on a page of the admin that everybody can open who is logged in.
+		$log_in( 'subscriber' );
+		expect( $search() )->toBe( array() );
+	} finally {
+		unset( $GLOBALS['current_screen'] );
+		remove_role( 'page_editor' );
+	}
+} )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts itself then.' );
+
 it( 'still finds it for them when nobody says which page asks', function ( string $search, string $from ) {
 	$post = a_post( 'Thank you for your walnut order' );
 	enter( $post, array( 'hidden' => true ) );
