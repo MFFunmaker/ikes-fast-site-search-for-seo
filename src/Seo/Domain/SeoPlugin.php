@@ -25,10 +25,7 @@ interface SeoPlugin {
 	public function select_hidden_posts(): string;
 
 	/**
-	 * @param string $custom_field That was added, changed or is about to be deleted.
-	 * @param int    $post_id      0 when it is about to be deleted from all posts at once.
-	 *
-	 * @return list<int> The posts whose entry changes with it.
+	 * Whether it keeps something of an entry in this custom field.
 	 */
-	public function posts_changed_by( string $custom_field, int $post_id ): array;
+	public function has_custom_field( string $name ): bool;
 }

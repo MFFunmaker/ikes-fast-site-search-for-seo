@@ -51,8 +51,8 @@ final readonly class TheSeoFramework implements SeoPlugin {
 		return $is_on ? $this->meta->select( self::BOX, '1', $excluded_types ) : '';
 	}
 
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return $this->meta->posts_changed_by( $custom_field, $post_id );
+	public function has_custom_field( string $name ): bool {
+		return $this->meta->has( $name );
 	}
 
 	/**

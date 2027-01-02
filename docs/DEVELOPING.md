@@ -114,7 +114,9 @@ something has changed that is in the index, and not for a new score or the like.
 Nobody hears of what a script writes straight into the database, nor of what is saved while this plugin or the SEO plugin is off for a moment.
 So with Fast Site Search's hourly check all hidden posts are read again, which takes them out of the index if they are in it. Its daily check
 looks again at the posts that aren't in the index, so it finds those that are no longer hidden. Only other texts go unnoticed then, because
-the post itself is the same. Save such posts, call `do_action( 'ikes_fast_site_search_reindex', $post_ids )`, or make a new index.
+the post itself is the same. So does a custom field that gets another name with `update_metadata_by_mid()`: WordPress tells only the new one,
+and to look up the old one would cost a query for each custom field that WooCommerce saves. Save such posts, call
+`do_action( 'ikes_fast_site_search_reindex', $post_ids )`, or make a new index.
 
 Another SEO plugin is another version of the fields, so the index is made anew in the background.
 

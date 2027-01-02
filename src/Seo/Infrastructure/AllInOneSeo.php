@@ -55,8 +55,8 @@ final class AllInOneSeo implements SeoPlugin {
 	/**
 	 * Its custom fields are only copies of what is in its table, for plugins that translate them.
 	 */
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return array();
+	public function has_custom_field( string $name ): bool {
+		return false;
 	}
 
 	/**

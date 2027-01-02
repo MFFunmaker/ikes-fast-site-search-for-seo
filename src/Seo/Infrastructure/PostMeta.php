@@ -89,16 +89,28 @@ final readonly class PostMeta {
 	}
 
 	/**
-	 * @param int $post_id 0 when the field is about to be deleted from all posts at once. WordPress doesn't say from which, so
-	 *     they are looked up while they still have it.
-	 *
-	 * @return list<int>
+	 * Whether it is one of these. WordPress also finds it by its name in capitals, and then it tells that name.
 	 */
-	public function posts_changed_by( string $key, int $post_id ): array {
-		if ( ! in_array( $key, $this->keys, true ) ) {
-			return array();
+	public function has( string $key ): bool {
+		return in_array( strtolower( $key ), $this->keys, true );
+	}
+
+	/**
+	 * @param list<int> $meta_ids Any custom fields.
+	 *
+	 * @return list<int> The posts that have them.
+	 */
+	public static function posts_of( array $meta_ids ): array {
+		global $wpdb;
+
+		$posts = array();
+
+		// Some hosts throw long statements away.
+		foreach ( array_chunk( $meta_ids, 1000 ) as $some ) {
+			$rows   = Database::rows( 'SELECT DISTINCT post_id FROM %i WHERE meta_id IN (' . Database::marks( $some, '%d' ) . ')', array( $wpdb->postmeta, ...$some ) );
+			$posts += array_column( $rows, 'post_id', 'post_id' );
 		}
 
-		return $post_id ? array( $post_id ) : $this->posts_with( $key );
+		return array_map( intval( ... ), array_values( $posts ) );
 	}
 }

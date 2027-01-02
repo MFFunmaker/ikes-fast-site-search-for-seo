@@ -6,6 +6,13 @@
 
 beforeEach( fn () => empty_seo_site() );
 
+/**
+ * The custom field in which the SEO plugin keeps the description of a post.
+ */
+function description_field(): string {
+	return array( 'yoast' => '_yoast_wpseo_metadesc', 'rankmath' => 'rank_math_description', 'seopress' => '_seopress_titles_desc', 'tsf' => '_genesis_description' )[ seo_plugins()[0] ];
+}
+
 it( 'has a post read again when something changes that is in the index', function ( array $entry ) {
 	$post  = a_post( 'Oak chair' );
 	$other = a_post( 'Pine shelf' );
@@ -84,30 +91,38 @@ it( 'has the right posts read again when a field is deleted from all of them at 
 	expect( found( 'pistachio' ) )->toBe( array() );
 } )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
 
-it( 'has a post read again when a custom field of its gets another name, as the box for custom fields can do', function () {
-	global $wpdb;
+it( 'has the right posts read again when a field is deleted from all of them and WordPress names one', function () {
+	$posts = array( a_post( 'Oak chair' ), a_post( 'Oak table' ), a_post( 'Oak shelf' ) );
+	enter( $posts[1], array( 'description' => 'Pistachio colour' ) );
+	enter( $posts[2], array( 'description' => 'Macadamia colour' ) );
 
-	$post   = a_post( 'Oak chair' );
-	$key    = array( 'yoast' => '_yoast_wpseo_metadesc', 'rankmath' => 'rank_math_description', 'seopress' => '_seopress_titles_desc', 'tsf' => '_genesis_description' )[ seo_plugins()[0] ];
-	$rename = function ( string $name, string $new_name ) use ( $wpdb, $post ): bool {
-		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM $wpdb->postmeta WHERE post_id = %d AND meta_key = %s", $post, $name ) );
-		return update_metadata_by_mid( 'post', $id, 'Pistachio colour', $new_name );
-	};
-	enter( $post, array( 'description' => 'Pistachio colour' ) );
-	expect( found( 'pistachio' ) )->toBe( array( $post ) );
+	// WordPress takes no notice of the post then, and tells it nevertheless.
+	expect( asked_for( fn () => delete_metadata( 'post', $posts[0], description_field(), '', true ) ) )->toEqualCanonicalizing( array( $posts[1], $posts[2] ) );
 
-	expect( asked_for( fn () => $rename( $key, 'old_description' ) ) )->toBe( array( $post ) );
 	end_request();
-	expect( found( 'pistachio' ) )->toBe( array() );
-
-	expect( asked_for( fn () => $rename( 'old_description', $key ) ) )->toBe( array( $post ) );
-	end_request();
-	expect( found( 'pistachio' ) )->toBe( array( $post ) );
-
-	// Another plugin can keep a field from being changed.
-	expect( with_filter( 'update_post_metadata_by_mid', '__return_false', fn () => $rename( $key, 'old_description' ), 1 ) )->toBeFalse()
-		->and( get_post_meta( $post, $key, true ) )->toBe( 'Pistachio colour' );
+	expect( found( 'pistachio' ) )->toBe( array() )->and( found( 'macadamia' ) )->toBe( array() );
 } )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
+it( 'asks in short statements for the posts from which a field is deleted', function () {
+	[ $asked, $thrown_away ] = without_long_selects( fn () => asked_for( fn () => do_action( 'delete_post_meta', range( 1, 50_000 ), 0, description_field(), '' ) ) );
+
+	expect( $thrown_away )->toBe( array() )->and( $asked )->toBeArray();
+} )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
+
+// The database finds the field also by this name, and WordPress tells only the name that it was asked for.
+it( 'has a post read again when the name of the field was written in capitals', function ( Closure $change, bool $has_another ) {
+	$post = a_post( 'Oak chair' );
+	enter( $post, array( 'description' => 'Pistachio colour' ) );
+
+	expect( asked_for( fn () => $change( $post, strtoupper( description_field() ) ) ) )->toBe( array( $post ) );
+
+	end_request();
+	expect( found( 'pistachio' ) )->toBe( array() )->and( found( 'macadamia' ) )->toBe( $has_another ? array( $post ) : array() );
+} )->with( array(
+	'to change it'                => array( fn ( int $id, string $name ) => update_post_meta( $id, $name, 'Macadamia colour' ), true ),
+	'to delete it'                => array( fn ( int $id, string $name ) => delete_post_meta( $id, $name ), false ),
+	'to delete it from all posts' => array( fn ( int $id, string $name ) => delete_post_meta_by_key( $name ), false ),
+) )->skip( fn () => seo_plugins() === array( 'aioseo' ), 'All in One SEO has a table of its own.' );
 
 it( 'lets people save also when it cannot look up what that changes in the index', function () {
 	$post = a_post( 'Oak chair' );

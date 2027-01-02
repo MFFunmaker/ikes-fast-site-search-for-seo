@@ -48,7 +48,7 @@ final readonly class SeoPress implements SeoPlugin {
 		return $this->meta->select( self::NOINDEX, 'yes' );
 	}
 
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return $this->meta->posts_changed_by( $custom_field, $post_id );
+	public function has_custom_field( string $name ): bool {
+		return $this->meta->has( $name );
 	}
 }

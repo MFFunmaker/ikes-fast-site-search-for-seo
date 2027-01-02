@@ -29,8 +29,8 @@ function an_seo_plugin( array $entries, string $custom_field ): SeoPlugin {
 			return $this->hidden_posts() ? "SELECT $this->custom_field" : '';
 		}
 
-		public function posts_changed_by( string $custom_field, int $post_id ): array {
-			return $custom_field === $this->custom_field ? array( $post_id ) : array();
+		public function has_custom_field( string $name ): bool {
+			return $name === $this->custom_field;
 		}
 	};
 }
@@ -70,7 +70,5 @@ it( 'has the texts of both, and the same text only once', function () {
 it( 'follows the custom fields of both', function () {
 	$plugins = new SeoPlugins( an_seo_plugin( array(), 'a' ), an_seo_plugin( array(), 'b' ) );
 
-	expect( $plugins->posts_changed_by( 'a', 1 ) )->toBe( array( 1 ) )
-		->and( $plugins->posts_changed_by( 'b', 2 ) )->toBe( array( 2 ) )
-		->and( $plugins->posts_changed_by( 'c', 3 ) )->toBe( array() );
+	expect( array_map( $plugins->has_custom_field( ... ), array( 'a', 'b', 'c' ) ) )->toBe( array( true, true, false ) );
 } );

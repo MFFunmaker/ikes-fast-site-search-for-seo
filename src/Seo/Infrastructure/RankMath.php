@@ -61,8 +61,8 @@ final readonly class RankMath implements SeoPlugin {
 		return $this->meta->select( self::ROBOTS, self::HAS_NOINDEX, self::noindex_types( get_option( 'rank-math-options-titles' ) ) );
 	}
 
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return $this->meta->posts_changed_by( $custom_field, $post_id );
+	public function has_custom_field( string $name ): bool {
+		return $this->meta->has( $name );
 	}
 
 	/**

@@ -2,8 +2,6 @@
 
 namespace IkesFastSiteSearchForSeo\Seo\Domain;
 
-use Closure;
-
 /**
  * All SEO plugins that are active. It should be one, but on the way from one to another it can be two. Then both count: a
  * post is hidden if it is hidden in one of them, and it is found by the texts of both.
@@ -30,23 +28,14 @@ final readonly class SeoPlugins implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return $this->posts( fn ( SeoPlugin $plugin ) => $plugin->hidden_posts() );
+		return array_values( array_unique( array_merge( ...array_map( fn ( SeoPlugin $plugin ) => $plugin->hidden_posts(), array_values( $this->plugins ) ) ) ) );
 	}
 
 	public function select_hidden_posts(): string {
 		return implode( ' UNION ', array_filter( array_map( fn ( SeoPlugin $plugin ) => $plugin->select_hidden_posts(), $this->plugins ) ) );
 	}
 
-	public function posts_changed_by( string $custom_field, int $post_id ): array {
-		return $this->posts( fn ( SeoPlugin $plugin ) => $plugin->posts_changed_by( $custom_field, $post_id ) );
-	}
-
-	/**
-	 * @param Closure(SeoPlugin): list<int> $of
-	 *
-	 * @return list<int>
-	 */
-	private function posts( Closure $of ): array {
-		return array_values( array_unique( array_merge( ...array_map( $of, array_values( $this->plugins ) ) ) ) );
+	public function has_custom_field( string $name ): bool {
+		return (bool) array_filter( $this->plugins, fn ( SeoPlugin $plugin ) => $plugin->has_custom_field( $name ) );
 	}
 }
