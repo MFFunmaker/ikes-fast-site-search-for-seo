@@ -141,7 +141,7 @@ it( 'lets people save also when it cannot look up what that changes in the index
 	expect( found( 'macadamia' ) )->toBe( array() )
 		->and( found( 'pistachio' ) )->toBe( array( $post ) )
 		// All in One SEO has its description in a table.
-		->and( found( 'walnut' ) )->toBe( has_seo_plugin( 'aioseo' ) ? array( $post ) : array() );
+		->and( found( 'walnut' ) )->toBe( seo_plugins()[0] === 'aioseo' ? array( $post ) : array() );
 } );
 
 it( 'notices within the hour that a post is hidden when it was saved while a plugin was off for a moment', function ( Closure $plugins ) {

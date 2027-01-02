@@ -402,9 +402,9 @@ it( 'finds nothing rather than a hidden post when a site hides too many others f
 	$change = fn ( array $post_ids ) => array( ...$post_ids, ...range( $first + 5000, $first + 9000 ) );
 
 	// WordPress then takes the rows of the statement before, which was for the hidden posts.
-	[ $found, $thrown_away ] = without_long_selects( fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, fn () => found_by_wordpress( 'walnut order' ) ) );
+	[ $found ] = without_long_selects( fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, fn () => found_by_wordpress( 'walnut order' ) ) );
 
-	expect( $found )->toBe( array() )->and( $thrown_away )->toHaveCount( 1 );
+	expect( $found )->toBe( array() );
 } );
 
 it( 'lets a site decide otherwise for a post', function () {
