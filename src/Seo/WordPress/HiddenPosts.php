@@ -3,7 +3,6 @@
 namespace IkesFastSiteSearchForSeo\Seo\WordPress;
 
 use IkesFastSiteSearchForSeo\Seo\Domain\SeoPlugin;
-use IkesFastSiteSearchForSeo\Seo\Infrastructure\Database;
 use Throwable;
 use WP_Post_Type;
 use WP_Query;
@@ -13,11 +12,8 @@ use WP_Query;
  */
 final readonly class HiddenPosts {
 
-	/** With so many bytes, the conditions fit into a statement on every host. WP Engine throws those with more than 16,384 away. */
+	/** So many bytes can WordPress's statement have on every host. WP Engine throws those with more than 16,384 away. */
 	private const int SHORT = 14_000;
-
-	/** So many posts fit as a list. */
-	private const int SHORT_LIST = 1000;
 
 	public function __construct(
 		private SeoPlugin $seo,
@@ -56,59 +52,58 @@ final readonly class HiddenPosts {
 	 * For the searches that WordPress still answers itself, such as one for a phrase in quotation marks, or any of them before
 	 * there is an index.
 	 *
-	 * @param string $where The conditions of WordPress's statement, with the word WHERE if it looks for comments.
+	 * @param string                $where   The conditions of WordPress's statement, with the word WHERE if it looks for comments.
+	 * @param array<string, string> $clauses All parts of that statement, if others than the conditions can be long, too.
 	 *
 	 * @return string These conditions, and that it is none of the hidden posts.
 	 */
-	public function left_out_of( string $where, WP_Query $query ): string {
+	public function left_out_of( string $where, WP_Query $query, array $clauses = array() ): string {
 		if ( self::is_for_editors( $query ) ) {
 			return $where;
 		}
 
 		try {
-			$condition = $this->none_of_them();
+			$hidden = $this->seo->hidden_posts();
+			$wanted = $this->as_the_site_wants( $hidden );
+
+			if ( ! $wanted ) {
+				return $where;
+			}
+
+			$limited = self::together( $where, self::none_of( $wanted ) );
+			$sql     = implode( ' ', array( 'where' => $limited ) + $clauses );
+
+			return strlen( $GLOBALS['wpdb']->remove_placeholder_escape( $sql ) ) <= self::SHORT ? $limited : self::together( $where, $this->none_of_very_many( $hidden, $wanted ) );
 		} catch ( Throwable $error ) {
 			// Better no results for once than one that nobody should see.
 			wp_trigger_error( __METHOD__, $error->getMessage(), E_USER_WARNING );
-			$condition = '1=0';
+
+			return self::together( $where, '1=0' );
 		}
-
-		if ( $condition === '' ) {
-			return $where;
-		}
-
-		$limited = self::together( $where, $condition );
-
-		// When a host throws a statement away, WordPress gives the rows of the one before, and that was for the hidden posts.
-		if ( strlen( $GLOBALS['wpdb']->remove_placeholder_escape( $limited ) ) > self::SHORT && ! Database::takes_long_ones() ) {
-			wp_trigger_error( __METHOD__, "Ike's Fast Site Search for SEO: a search finds nothing, because its list of posts to leave out is too long for this host", E_USER_WARNING );
-
-			return self::together( str_starts_with( $limited, 'WHERE' ) ? 'WHERE 1=1' : '', '1=0' );
-		}
-
-		return $limited;
 	}
 
 	/**
-	 * @return string The condition for posts that aren't hidden, or an empty text when no post is.
+	 * @param array<int> $post_ids
 	 */
-	private function none_of_them(): string {
-		$post   = "{$GLOBALS['wpdb']->posts}.ID";
-		$hidden = $this->seo->hidden_posts();
-		$wanted = $this->as_the_site_wants( $hidden );
+	private static function none_of( array $post_ids ): string {
+		return "{$GLOBALS['wpdb']->posts}.ID NOT IN (" . implode( ',', $post_ids ) . ')';
+	}
 
-		if ( count( $wanted ) <= self::SHORT_LIST ) {
-			return $wanted ? "$post NOT IN (" . implode( ',', $wanted ) . ')' : '';
-		}
-
-		// Then the database looks them up again, and the statement only names those for which the site decides otherwise. WordPress keeps
-		// results by their statement, so that has to be another one when other posts are hidden.
+	/**
+	 * The database looks them up again, and the statement only names those for which the site decides otherwise. WordPress keeps
+	 * results by their statement, so that has to be another one when other posts are hidden.
+	 *
+	 * @param list<int> $hidden The posts that are hidden in the SEO plugin.
+	 * @param list<int> $wanted Those that the site wants hidden.
+	 */
+	private function none_of_very_many( array $hidden, array $wanted ): string {
+		$post      = "{$GLOBALS['wpdb']->posts}.ID";
 		$shown     = array_diff( $hidden, $wanted );
 		$others    = array_diff( $wanted, $hidden );
 		$condition = $hidden ? "$post NOT IN ( {$this->seo->select_hidden_posts()} ) /* " . md5( implode( ',', $hidden ) ) . ' */' : '1=1';
 		$condition = $shown ? "( $condition OR $post IN (" . implode( ',', $shown ) . ') )' : $condition;
 
-		return $others ? "$condition AND $post NOT IN (" . implode( ',', $others ) . ')' : $condition;
+		return $others ? "$condition AND " . self::none_of( $others ) : $condition;
 	}
 
 	/**

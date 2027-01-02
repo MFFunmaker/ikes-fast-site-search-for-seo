@@ -32,17 +32,6 @@ final class Database {
 	}
 
 	/**
-	 * Some hosts throw long statements away, such as WP Engine those with more than 16,384 bytes.
-	 */
-	public static function takes_long_ones(): bool {
-		try {
-			return self::read( 'SELECT 1 /*' . str_repeat( ' ', 17_000 ) . '*/' ) !== array();
-		} catch ( RuntimeException ) {
-			return false;
-		}
-	}
-
-	/**
 	 * @return list<array<string, string|null>>
 	 */
 	private static function read( string $sql ): array {
@@ -55,13 +44,16 @@ final class Database {
 		$is_quiet = $wpdb->suppress_errors();
 
 		try {
-			$rows = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- It was prepared above, and WordPress has no function that reads the data of many posts without filling its cache.
+			$rows           = $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter -- It was prepared above, and WordPress has no function that reads the data of many posts without filling its cache.
+			$is_thrown_away = $wpdb->last_result === $none;
 		} finally {
 			$wpdb->suppress_errors( $is_quiet );
+			// The next statement can be WordPress's search. When that is thrown away, these rows would be what it finds.
+			$wpdb->last_result = array();
 		}
 
 		// A remark that somebody has added may be left of it. MariaDB finds nothing for that.
-		if ( $wpdb->last_result === $none || ( ! $rows && preg_match( '~^(?:\s|/\*.*?\*/)+$~s', (string) $wpdb->last_query ) ) ) {
+		if ( $is_thrown_away || ( ! $rows && preg_match( '~^(?:\s|/\*.*?\*/)+$~s', (string) $wpdb->last_query ) ) ) {
 			throw new RuntimeException( "Ike's Fast Site Search for SEO: another plugin or the host has kept a statement from the database" );
 		}
 

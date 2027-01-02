@@ -141,7 +141,7 @@ final readonly class Plugin {
 			2
 		);
 
-		$without_hidden = function ( mixed $where, mixed $query ) use ( $by_index, $word_in, $hidden ): mixed {
+		$without_hidden = function ( mixed $where, mixed $query, array $clauses = array() ) use ( $by_index, $word_in, $hidden ): mixed {
 			if ( ! $query instanceof WP_Query ) {
 				return $where;
 			}
@@ -163,11 +163,11 @@ final readonly class Plugin {
 				default       => $query->get( 'search' ) !== '' && str_contains( (string) $where, ' LIKE ' ),
 			};
 
-			return $is_search ? $hidden()->left_out_of( (string) $where, $query ) : $where;
+			return $is_search ? $hidden()->left_out_of( (string) $where, $query, $clauses ) : $where;
 		};
 
 		// Fast Site Search does its part first, because it was there first.
-		add_filter( 'posts_clauses_request', fn ( mixed $clauses, mixed $query ) => array( 'where' => $without_hidden( $clauses['where'] ?? '', $query ) ) + (array) $clauses, PHP_INT_MAX, 2 );
+		add_filter( 'posts_clauses_request', fn ( mixed $clauses, mixed $query ) => array( 'where' => $without_hidden( $clauses['where'] ?? '', $query, (array) $clauses ) ) + (array) $clauses, PHP_INT_MAX, 2 );
 		// For the feed of the comments on what a search finds, WordPress looks for the words itself, before all that. The comments
 		// on a single post come later, when that post was found, and their statement doesn't know the posts.
 		add_filter( 'comment_feed_where', fn ( mixed $where, mixed $query ) => $query instanceof WP_Query && $query->is_singular() ? $where : $without_hidden( $where, $query ), PHP_INT_MAX, 2 );

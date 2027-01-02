@@ -88,10 +88,11 @@ a search for nothing, which shows everything, the feed of the comments on what i
 another plugin has changed, and all of them until there is an index. WooCommerce's Store API looks for the words itself. This plugin takes the
 hidden posts out of all these searches, too. If it can't look up which posts are hidden, such a search finds nothing.
 
-WordPress gets a list of up to 1,000 hidden posts. When there are more, the database looks them up within the search itself, so that the
-statement stays short. Some hosts throw long ones away, such as WP Engine every SELECT with more than 16,384 bytes. WordPress then gives the
-rows of the statement before, and those would be the hidden posts. The search can still be too long: when the filter below hides or shows
-thousands of other posts, or when The SEO Framework adds a list of its own. On such a host it finds nothing then.
+WordPress gets a list of the hidden posts as long as its whole statement has no more than 14,000 bytes with it, which is enough for about 2,000
+of them. Otherwise the database looks them up within the search itself, so that the statement stays short. Some hosts throw long ones away,
+such as WP Engine every SELECT with more than 16,384 bytes. The search can still be too long: when it is so without this plugin, when the
+filter below hides or shows thousands of other posts, or when The SEO Framework adds a list of its own. On such a host it finds nothing then.
+WordPress would give the rows of the statement before, and those would be the hidden posts, so this plugin takes them away.
 
 A list is no search, so it shows them: the blog, a category, and what REST gives without words.
 

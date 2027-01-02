@@ -1,7 +1,5 @@
 <?php
 
-use IkesFastSiteSearchForSeo\Seo\Infrastructure\Database;
-
 beforeEach( fn () => empty_seo_site() );
 
 /**
@@ -289,6 +287,28 @@ it( 'keeps very many hidden posts out also where the host throws long statements
 	'while another type is hidden as a whole' => true,
 ) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework then sends such a list itself. TheSeoFrameworkTest has the same.' );
 
+it( 'keeps many hidden posts out of a search that is long itself where the host throws long statements away', function ( string $more_words, int $asked_for ) {
+	$text   = "Walnut order $more_words";
+	$shown  = a_post( 'A walnut order form', $text );
+	$hidden = a_post( 'Thank you for your walnut order', $text, array( 'import_id' => 1_000_000 ) );
+	$other  = a_post( 'Thank you for your other walnut order', $text, array( 'import_id' => 1_001_000 ) );
+
+	foreach ( array( $hidden, $other ) as $post ) {
+		enter( $post, array( 'hidden' => true ) );
+		copy_post( $post, 8 );
+	}
+
+	$only = $asked_for ? array( 'post__in' => array( $shown, ...range( $hidden, $hidden + $asked_for ) ) ) : array();
+
+	[ $found, $thrown_away ] = without_long_selects( fn () => found( trim( "\"walnut order\" $more_words" ), $only ) );
+
+	expect( $found )->toBe( array( $shown ) )->and( $thrown_away )->toBe( array() );
+} )->with( array(
+	// WordPress also orders by the words, so each of them is in the statement many times.
+	'with a long word'          => array( str_repeat( 'nut', 480 ), 0 ),
+	'among the posts of a list' => array( '', 1300 ),
+) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework then sends such a list itself.' );
+
 it( 'looks again when WordPress has kept what it found before', function ( int $copies ) {
 	$shown  = a_post( 'A walnut order form' );
 	$other  = a_post( 'Another walnut order form' );
@@ -358,24 +378,16 @@ it( 'lets a site decide otherwise for some of very many posts', function () {
 } )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework hides its posts from WordPress\'s own search itself.' );
 
 it( 'finds nothing rather than a hidden post when a site hides too many others for a host that throws long statements away', function () {
-	$shown = a_post( 'A walnut order form' );
+	a_post( 'A walnut order form' );
 	$first = a_post( 'Thank you for your walnut order' );
-	copy_post( $first, 12 );
-	$change = fn ( array $post_ids ) => array( ...$post_ids, ...range( $first, $first + 4095 ) );
-	$search = fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, fn () => found_by_wordpress( 'walnut order' ) );
+	enter( $first, array( 'hidden' => true ) );
+	copy_post( $first, 10 );
+	$change = fn ( array $post_ids ) => array( ...$post_ids, ...range( $first + 5000, $first + 9000 ) );
 
-	// Some test sites are like such a host themselves.
-	if ( Database::takes_long_ones() ) {
-		expect( $search() )->toBe( array( $shown ) );
-	}
+	// WordPress then takes the rows of the statement before, which was for the hidden posts.
+	[ $found, $thrown_away ] = without_long_selects( fn () => with_filter( 'ikes_fast_site_search_for_seo_hidden_posts', $change, fn () => found_by_wordpress( 'walnut order' ) ) );
 
-	$warnings = warnings_of(
-		function () use ( $search ) {
-			[ $found, $thrown_away ] = without_long_selects( $search );
-			expect( $found )->toBe( array() )->and( $thrown_away )->toBe( array() );
-		}
-	);
-	expect( implode( ' ', $warnings ) )->toContain( 'too long for this host' );
+	expect( $found )->toBe( array() )->and( $thrown_away )->toHaveCount( 1 );
 } );
 
 it( 'lets a site decide otherwise for a post', function () {

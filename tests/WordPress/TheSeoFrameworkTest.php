@@ -113,9 +113,10 @@ it( 'keeps very many posts out also where the host throws long statements away',
 
 	$search = fn () => without_long_selects( fn () => found_by_wordpress( 'walnut order', array( 'post_type' => array( 'post', 'page' ), 'orderby' => 'ID', 'order' => 'ASC' ) ) );
 
-	// The SEO Framework itself adds a list of all these posts, and the host would throw that away. WordPress would give the rows of
-	// the statement before.
-	expect( warnings_of( fn () => expect( $search() )->toBe( array( array(), array() ) ) ) )->toHaveCount( 1 );
+	// The SEO Framework itself adds a list of all these posts, and the host throws that away. WordPress then takes the rows of the
+	// statement before, which was for the hidden posts.
+	[ $found, $thrown_away ] = $search();
+	expect( $found )->toBe( array() )->and( $thrown_away )->toHaveCount( 1 );
 
 	// That is one of its two ways. In the other it only looks at what was found.
 	remove_action( 'pre_get_posts', array( Query::class, 'alter_search_query_in' ), 9999 );
