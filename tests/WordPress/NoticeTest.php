@@ -4,8 +4,9 @@
  * Without an SEO plugin there is nothing to do, and somebody should know.
  */
 
-const NO_SEO_PLUGIN       = 'Fast Site Search for SEO does nothing yet';
-const NO_FAST_SITE_SEARCH = NO_SEO_PLUGIN . '. It needs Ike&#39;s Fast Site Search 0.1.0 or newer';
+const NO_SEO_PLUGIN = 'Fast Site Search for SEO does nothing yet';
+// Without "Ike's", because not every WordPress writes the apostrophe in the same way.
+const NO_FAST_SITE_SEARCH = 'Fast Site Search 0.1.0 or newer';
 
 beforeEach( fn () => empty_seo_site() );
 
