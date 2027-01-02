@@ -326,6 +326,27 @@ it( 'keeps many hidden posts out of a search that is long itself where the host 
 	'among the posts of a list' => array( '', 1300 ),
 ) )->skip( fn () => has_seo_plugin( 'tsf' ), 'The SEO Framework then sends such a list itself.' );
 
+it( 'looks for an earlier choice only among those of the same post', function () {
+	enter( a_post( 'Thank you for your walnut order' ), array( 'hidden' => true ) );
+	$statements = array();
+	$note       = function ( string $sql ) use ( &$statements ): string {
+		if ( str_contains( $sql, ' AS earlier ' ) ) {
+			$statements[] = $sql;
+		}
+
+		return $sql;
+	};
+	with_filter( 'query', $note, fn () => found( '"walnut order"' ) );
+	expect( $statements )->not->toBe( array() );
+
+	foreach ( $statements as $sql ) {
+		$tables = array_filter( $GLOBALS['wpdb']->get_results( "EXPLAIN $sql", ARRAY_A ), fn ( array $table ) => $table['table'] === 'earlier' );
+
+		// A database that could go by the name of the field would sometimes do so, and read those of all posts for each post.
+		expect( $tables )->not->toBe( array() )->and( implode( ' ', array_column( $tables, 'possible_keys' ) ) )->toContain( 'post_id' )->not->toContain( 'meta_key' );
+	}
+} );
+
 it( 'looks again when WordPress has kept what it found before', function ( int $copies ) {
 	$shown  = a_post( 'A walnut order form' );
 	$other  = a_post( 'Another walnut order form' );

@@ -51,9 +51,10 @@ final readonly class PostMeta {
 	public function select( string $key, string $value, array $other_types = array() ): string {
 		global $wpdb;
 
-		// The first comparison of each name is for the index of the table.
+		// The first comparison of the name is for the index of the table. The one with the earlier field has none of this kind, because with
+		// old statistics a database may go by that and read the fields of all posts again for each post.
 		$sql    = 'SELECT post_id FROM %i AS field WHERE meta_key = %s AND CAST( meta_key AS BINARY ) = %s AND CAST( meta_value AS BINARY ) LIKE %s'
-			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id AND earlier.meta_key = field.meta_key'
+			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id'
 			. ' AND CAST( earlier.meta_key AS BINARY ) = CAST( field.meta_key AS BINARY ) AND earlier.meta_id < field.meta_id )';
 		$values = array( $wpdb->postmeta, $key, $key, $value, $wpdb->postmeta );
 
