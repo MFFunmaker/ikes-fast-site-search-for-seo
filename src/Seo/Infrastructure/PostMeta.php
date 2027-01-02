@@ -51,16 +51,16 @@ final readonly class PostMeta {
 	public function select( string $key, string $value, array $other_types = array() ): string {
 		global $wpdb;
 
-		// The first comparison of the name is for the index of the table. The one with the earlier field has none of this kind, because with
-		// old statistics a database may go by that and read the fields of all posts again for each post.
-		$sql    = 'SELECT post_id FROM %i AS field WHERE meta_key = %s AND CAST( meta_key AS BINARY ) = %s AND CAST( meta_value AS BINARY ) LIKE %s'
-			. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = field.post_id'
-			. ' AND CAST( earlier.meta_key AS BINARY ) = CAST( field.meta_key AS BINARY ) AND earlier.meta_id < field.meta_id )';
-		$values = array( $wpdb->postmeta, $key, $key, $value, $wpdb->postmeta );
+		// The first comparison of the name is for the index of the table. All fields of this name are read once, and not for each of them whether
+		// there is an earlier one: with old statistics, a database may then read the whole table again each time. And "+ 0" keeps it from
+		// reading all others as well, only because they are in the order of the posts.
+		$sql    = 'SELECT post_id FROM ( SELECT MIN( post_id ) AS post_id FROM %i WHERE meta_key = %s AND CAST( meta_key AS BINARY ) = %s GROUP BY post_id + 0'
+			. ' HAVING MIN( meta_id ) = MIN( IF( CAST( meta_value AS BINARY ) LIKE %s, meta_id, NULL ) ) ) AS chosen';
+		$values = array( $wpdb->postmeta, $key, $key, $value );
 
 		if ( $other_types ) {
 			// With EXISTS, MariaDB reads the types of all posts.
-			$sql   .= ' AND ( SELECT post_type FROM %i WHERE ID = field.post_id ) NOT IN (' . Database::marks( $other_types, '%s' ) . ')';
+			$sql   .= ' WHERE ( SELECT post_type FROM %i WHERE ID = chosen.post_id ) NOT IN (' . Database::marks( $other_types, '%s' ) . ')';
 			$values = array( ...$values, $wpdb->posts, ...$other_types );
 		}
 

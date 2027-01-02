@@ -11,9 +11,12 @@ use RuntimeException;
  */
 final class AllInOneSeo implements SeoPlugin {
 
-	/** The post itself says what to do, and not the usual settings, and it says noindex. The first entry counts here, too. */
-	private const string HIDDEN = 'SELECT post_id FROM %i AS entry WHERE robots_default = 0 AND robots_noindex = 1'
-		. ' AND NOT EXISTS ( SELECT 1 FROM %i AS earlier WHERE earlier.post_id = entry.post_id AND earlier.id < entry.id )';
+	/**
+	 * The post itself says what to do, and not the usual settings, and it says noindex. The first entry counts here, too. The table is
+	 * read once for that, as PostMeta::select() does it, and for the same reason.
+	 */
+	private const string HIDDEN = 'SELECT post_id FROM ( SELECT MIN( post_id ) AS post_id FROM %i GROUP BY post_id + 0'
+		. ' HAVING MIN( id ) = MIN( IF( robots_default = 0 AND robots_noindex = 1, id, NULL ) ) ) AS chosen';
 
 	/**
 	 * "#post_title", "#custom_field-price" and the like. People write "#1" and "#cabinets" themselves, so only names that
@@ -45,11 +48,11 @@ final class AllInOneSeo implements SeoPlugin {
 	}
 
 	public function hidden_posts(): array {
-		return self::ids( $this->rows( self::HIDDEN, array( self::table() ) ) );
+		return self::ids( $this->rows( self::HIDDEN ) );
 	}
 
 	public function select_hidden_posts(): string {
-		return self::has_table() ? $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table(), self::table() ) : ''; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
+		return self::has_table() ? $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table() ) : ''; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
 	}
 
 	/**
