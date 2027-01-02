@@ -238,6 +238,32 @@ it( 'keeps a hidden post out when the index breaks and WordPress answers after a
 	while_failing( '/ikes_fast_site_search_\d/', fn () => expect( found( 'walnut' ) )->toBe( array( $shown ) ) );
 } );
 
+it( 'looks up hidden posts for a search with a part of a custom field only when WordPress answers it', function () {
+	$shown  = a_post( 'A walnut order form' );
+	$hidden = a_post( 'Thank you for your walnut order' );
+	update_post_meta( $shown, 'wood', 'dark walnut' );
+	update_post_meta( $hidden, 'wood', 'dark walnut' );
+	enter( $hidden, array( 'hidden' => true ) );
+	$dark    = array( 'meta_query' => array( array( 'key' => 'wood', 'value' => 'dark', 'compare' => 'LIKE' ) ) );
+	$lookups = 0;
+	$count   = function ( array $post_ids ) use ( &$lookups ) {
+		++$lookups;
+		return $post_ids;
+	};
+
+	with_filter(
+		'ikes_fast_site_search_for_seo_hidden_posts',
+		$count,
+		function () use ( $dark, $shown, &$lookups ) {
+			expect( found( 'walnut', $dark ) )->toBe( array( $shown ) )->and( $lookups )->toBe( 0 )
+				->and( found( '"walnut order"', $dark ) )->toBe( array( $shown ) )->and( $lookups )->toBe( 1 );
+
+			while_failing( '/ikes_fast_site_search_\d/', fn () => expect( found( 'walnut', $dark ) )->toBe( array( $shown ) ) );
+			expect( $lookups )->toBe( 2 );
+		}
+	);
+} );
+
 // Such as WP Engine, for statements with more than 16,384 bytes.
 it( 'keeps very many hidden posts out also where the host throws long statements away', function ( string $remark, bool $is_type_hidden ) {
 	// Then the plugin has to know the type of each post.

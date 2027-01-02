@@ -104,6 +104,8 @@ final readonly class Plugin {
 	 */
 	private function hide( Closure $hidden ): void {
 		$by_index = new WeakMap();
+		// The first of the conditions with which WordPress looks for the words itself.
+		$word_in = new WeakMap();
 
 		add_filter(
 			'ikes_fast_site_search_answers',
@@ -116,12 +118,26 @@ final readonly class Plugin {
 			2
 		);
 
-		$without_hidden = function ( mixed $where, mixed $query ) use ( $by_index, $hidden ): mixed {
+		add_filter(
+			'posts_search',
+			function ( mixed $search, mixed $query ) use ( $word_in ): mixed {
+				if ( $query instanceof WP_Query ) {
+					$word_in[ $query ] = preg_match( '/[\w.]+ LIKE \'(?:[^\'\\\\]|\\\\.)*\'/', (string) $search, $first ) ? $first[0] : (string) $search;
+				}
+
+				return $search;
+			},
+			PHP_INT_MAX,
+			2
+		);
+
+		$without_hidden = function ( mixed $where, mixed $query ) use ( $by_index, $word_in, $hidden ): mixed {
 			if ( ! $query instanceof WP_Query ) {
 				return $where;
 			}
 
-			$is_by_index = $by_index[ $query ] ?? false;
+			// The index may have failed after it was asked. Then WordPress still looks for the words.
+			$is_by_index = ( $by_index[ $query ] ?? false ) && ! str_contains( (string) $where, $word_in[ $query ] ?? '' );
 			// The same query can run again, and then maybe without the index.
 			unset( $by_index[ $query ] );
 
@@ -130,11 +146,11 @@ final readonly class Plugin {
 				// Who searches for nothing gets everything, also pages that are in no list of the site. A text that is too long for
 				// WordPress is nothing as well. But a list that hands over what was typed is no search as long as that is nothing.
 				$words === '' && $query->is_search() && ( $query->is_main_query() || ! empty( $query->query['s'] ) ) => true,
-				// WordPress looks for the words, maybe because the index has failed. WooCommerce's Store API gives them another name.
-				str_contains( (string) $where, ' LIKE ' ) => $words . $query->get( 'search' ) !== '',
-				$is_by_index                              => false,
-				// Another plugin looks for them in its own way.
-				default                                   => $words !== '',
+				$is_by_index  => false,
+				// WordPress looks for the words, or another plugin in its own way.
+				$words !== '' => true,
+				// WooCommerce's Store API gives them another name.
+				default       => $query->get( 'search' ) !== '' && str_contains( (string) $where, ' LIKE ' ),
 			};
 
 			return $is_search ? $hidden()->left_out_of( (string) $where, $query ) : $where;
