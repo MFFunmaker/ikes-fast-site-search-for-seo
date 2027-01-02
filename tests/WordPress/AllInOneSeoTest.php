@@ -1,5 +1,7 @@
 <?php
 
+use IkesFastSiteSearchForSeo\Seo\Infrastructure\AllInOneSeo;
+
 beforeEach( fn () => seo_plugins() === array( 'aioseo' ) ? empty_seo_site() : $this->markTestSkipped( 'Only with All in One SEO.' ) );
 
 it( 'finds a post by each of its keyphrases', function () {
@@ -246,7 +248,9 @@ it( 'takes a table that is not there yet for one in which nobody has entered any
 
 		expect( found( 'oak' ) )->toBe( array( $post ) )
 			->and( found( '"oak chair"' ) )->toBe( array( $post ) )
-			->and( index()->failures )->toBe( array() );
+			->and( index()->failures )->toBe( array() )
+			// With another SEO plugin beside it that hides very many posts, WordPress's statement would ask for this, too.
+			->and( ( new AllInOneSeo() )->select_hidden_posts() )->toBe( '' );
 	} finally {
 		$wpdb->query( "RENAME TABLE {$table}_away TO $table" );
 	}

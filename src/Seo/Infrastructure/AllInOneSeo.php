@@ -49,7 +49,7 @@ final class AllInOneSeo implements SeoPlugin {
 	}
 
 	public function select_hidden_posts(): string {
-		return $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table(), self::table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
+		return self::has_table() ? $GLOBALS['wpdb']->prepare( self::HIDDEN, self::table(), self::table() ) : ''; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- It has only placeholders.
 	}
 
 	/**
@@ -128,8 +128,7 @@ final class AllInOneSeo implements SeoPlugin {
 		try {
 			return Database::rows( $sql, array( self::table(), ...$values ) );
 		} catch ( RuntimeException $error ) {
-			// Right after it was turned on it may not have made its table yet, and then nobody has entered anything.
-			if ( Database::rows( 'SHOW TABLES LIKE %s', array( $GLOBALS['wpdb']->esc_like( self::table() ) ) ) ) {
+			if ( self::has_table() ) {
 				throw $error;
 			}
 
@@ -144,6 +143,14 @@ final class AllInOneSeo implements SeoPlugin {
 	 */
 	private static function ids( array $rows ): array {
 		return array_map( intval( ... ), array_column( $rows, 'post_id' ) );
+	}
+
+	/**
+	 * Right after it was turned on it may not have made its table yet, and then nobody has entered anything. Each site of a
+	 * network has one of its own.
+	 */
+	private static function has_table(): bool {
+		return Database::rows( 'SHOW TABLES LIKE %s', array( $GLOBALS['wpdb']->esc_like( self::table() ) ) ) !== array();
 	}
 
 	private static function table(): string {
